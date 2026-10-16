@@ -61,7 +61,7 @@ jobs:
             fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
           }
 
-          // 3. Normalizza vite.config.ts con plugin standard e PWA di Mood Task
+          // 3. Normalizza vite.config.ts con prerendering per Cloudflare Pages e PWA
           if (fs.existsSync("vite.config.ts")) {
             const viteConfigClean = `import { defineConfig } from "vite";
           import react from "@vitejs/plugin-react";
@@ -74,6 +74,7 @@ jobs:
             plugins: [
               tanstackStart({
                 server: { entry: "server" },
+                prerender: { enabled: true },
               }),
               react(),
               tailwindcss(),
@@ -99,7 +100,11 @@ jobs:
             fs.writeFileSync("vite.config.ts", viteConfigClean);
           }
 
-          // 4. Pulisci src/routes/__root.tsx
+          // 4. Assicura file _redirects per SPA routing su Cloudflare Pages
+          if (!fs.existsSync("public")) fs.mkdirSync("public", { recursive: true });
+          fs.writeFileSync("public/_redirects", "/* /index.html 200\n");
+
+          // 5. Pulisci src/routes/__root.tsx
           const rootPath = "src/routes/__root.tsx";
           if (fs.existsSync(rootPath)) {
             let rootContent = fs.readFileSync(rootPath, "utf8");
@@ -109,14 +114,14 @@ jobs:
             fs.writeFileSync(rootPath, rootContent);
           }
 
-          // 5. Pulisci bunfig.toml se presente
+          // 6. Pulisci bunfig.toml se presente
           if (fs.existsSync("bunfig.toml")) {
             let bunfig = fs.readFileSync("bunfig.toml", "utf8");
             bunfig = bunfig.replace(/minimumReleaseAgeExcludes\s*=.*?\n/g, "");
             fs.writeFileSync("bunfig.toml", bunfig);
           }
 
-          // 6. Pulisci disclaimer da AGENTS.md
+          // 7. Pulisci disclaimer da AGENTS.md
           if (fs.existsSync("AGENTS.md")) {
             let agents = fs.readFileSync("AGENTS.md", "utf8");
             agents = agents.replace(/<!-- LOVABLE:BEGIN -->[\s\S]*?<!-- LOVABLE:END -->\n*/g, "");
@@ -124,7 +129,7 @@ jobs:
           }
           '
 
-          # Rigenera il file di blocco con le dipendenze pulite
+          # Rigenera il file bun.lock allineato alle nuove dipendenze
           bun install
 
       - name: Configura Git ed effettua il Push su branch pulito
@@ -136,14 +141,14 @@ jobs:
           # Crea o si allinea sul branch target pulito (default: main)
           git checkout -B "$TARGET_BRANCH"
 
-          # Stage di tutte le modifiche e cancellazioni, incluso il nuovo bun.lock
+          # Stage di tutte le modifiche e cancellazioni, inclusi bun.lock e _redirects
           git add -A
 
           # Esegue il commit solo se ci sono differenze effettive
           if git diff --staged --quiet; then
             echo "Nessuna modifica rilevata, il branch $TARGET_BRANCH è già pulito."
           else
-            git commit -m "chore: sanitize codebase and update bun.lock"
+            git commit -m "chore: sanitize codebase, enable SSG prerender and update bun.lock"
             git push origin "$TARGET_BRANCH" --force
             echo "Branch $TARGET_BRANCH aggiornato con successo!"
           fi

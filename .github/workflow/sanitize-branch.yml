@@ -1,4 +1,4 @@
-name: Sanitize & Create Clean Branch
+name: Sanitize & Create Clean Branch 
 
 on:
   workflow_dispatch:

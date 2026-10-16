@@ -103,11 +103,8 @@ jobs:
           const rootPath = "src/routes/__root.tsx";
           if (fs.existsSync(rootPath)) {
             let rootContent = fs.readFileSync(rootPath, "utf8");
-            // Rimuovi import del reporter
             rootContent = rootContent.replace(/import\s*\{\s*reportLovableError\s*\}\s*from\s*["\x27][^"\x27]+["\x27];?\n?/g, "");
-            // Rimuovi la chiamata a reportLovableError nel blocco ErrorComponent
             rootContent = rootContent.replace(/reportLovableError\([^)]*\);?/g, "");
-            // Rimuovi eventuali meta tag Twitter residui
             rootContent = rootContent.replace(/\{\s*name:\s*["\x27]twitter:site["\x27],\s*content:\s*["\x27]@Lovable["\x27]\s*\},?\n?/g, "");
             fs.writeFileSync(rootPath, rootContent);
           }
@@ -127,6 +124,9 @@ jobs:
           }
           '
 
+          # Rigenera il file di blocco con le dipendenze pulite
+          bun install
+
       - name: Configura Git ed effettua il Push su branch pulito
         run: |
           TARGET_BRANCH="${{ github.event.inputs.target_branch || 'main' }}"
@@ -136,14 +136,14 @@ jobs:
           # Crea o si allinea sul branch target pulito (default: main)
           git checkout -B "$TARGET_BRANCH"
 
-          # Stage di tutte le modifiche e cancellazioni
+          # Stage di tutte le modifiche e cancellazioni, incluso il nuovo bun.lock
           git add -A
 
           # Esegue il commit solo se ci sono differenze effettive
           if git diff --staged --quiet; then
             echo "Nessuna modifica rilevata, il branch $TARGET_BRANCH è già pulito."
           else
-            git commit -m "chore: sanitize and decouple codebase from Lovable artifacts"
+            git commit -m "chore: sanitize codebase and update bun.lock"
             git push origin "$TARGET_BRANCH" --force
             echo "Branch $TARGET_BRANCH aggiornato con successo!"
           fi

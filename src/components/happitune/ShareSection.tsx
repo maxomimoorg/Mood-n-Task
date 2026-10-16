@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -16,8 +15,8 @@ import {
 import { readDb } from "@/lib/happitune/store";
 
 export function ShareSection() {
-  const publish = useServerFn(publishSnapshot);
-  const revoke = useServerFn(revokeSnapshot);
+  const publish = publishSnapshot;
+  const revoke = revokeSnapshot;
   const [state, setState] = useState<ShareState | null>(null);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());

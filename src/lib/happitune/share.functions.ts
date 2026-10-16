@@ -1,77 +1,43 @@
-import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
-
-const publishSchema = z.object({
-  token: z.string().min(16).max(64),
-  secret: z.string().min(16).max(128),
-  payload: z.unknown(),
-});
-
-const revokeSchema = z.object({
-  token: z.string().min(16).max(64),
-  secret: z.string().min(16).max(128),
-});
-
-const readSchema = z.object({ token: z.string().min(16).max(64) });
+/**
+ * Client della condivisione: chiama la Cloudflare Pages Function /api/share (Workers KV).
+ * Solo browser (usato da gestori di eventi e useEffect).
+ */
 
 /** Durata massima di una condivisione: 48 ore. */
 export const SHARE_DURATION_MS = 48 * 60 * 60 * 1000;
 
-export const publishSnapshot = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => publishSchema.parse(input))
-  .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const expiresAt = new Date(Date.now() + SHARE_DURATION_MS).toISOString();
+type Creds = { token: string; secret: string };
 
-    const { data: existing } = await supabaseAdmin
-      .from("shared_snapshots")
-      .select("token, manage_secret")
-      .eq("token", data.token)
-      .maybeSingle();
-
-    if (existing && existing.manage_secret !== data.secret) {
-      throw new Error("Token non disponibile");
-    }
-
-    const { error } = await supabaseAdmin.from("shared_snapshots").upsert(
-      {
-        token: data.token,
-        manage_secret: data.secret,
-        payload: data.payload as never,
-        expires_at: expiresAt,
-        revoked: false,
-      },
-      { onConflict: "token" },
-    );
-    if (error) throw new Error("Impossibile pubblicare i dati condivisi");
-    return { expiresAt };
+async function call<T>(init: RequestInit, query = ""): Promise<T> {
+  const res = await fetch(`/api/share${query}`, {
+    ...init,
+    cache: "no-store",
+    credentials: "same-origin",
   });
+  const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
+  if (!res.ok || !body) throw new Error(body?.error ?? "Servizio di condivisione non disponibile");
+  return body;
+}
 
-export const revokeSnapshot = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => revokeSchema.parse(input))
-  .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
-      .from("shared_snapshots")
-      .delete()
-      .eq("token", data.token)
-      .eq("manage_secret", data.secret);
-    if (error) throw new Error("Impossibile revocare la condivisione");
-    return { ok: true };
+export function publishSnapshot({ data }: { data: Creds & { payload: unknown } }) {
+  return call<{ ok: true; expiresAt: string }>({
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "publish", ...data }),
   });
+}
 
-export const readSnapshot = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => readSchema.parse(input))
-  .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: row, error } = await supabaseAdmin
-      .from("shared_snapshots")
-      .select("payload, expires_at, revoked")
-      .eq("token", data.token)
-      .maybeSingle();
-    if (error) throw new Error("Impossibile leggere i dati condivisi");
-    if (!row || row.revoked || new Date(row.expires_at).getTime() <= Date.now()) {
-      return { status: "unavailable" as const, payload: null, expiresAt: null };
-    }
-    return { status: "ok" as const, payload: row.payload, expiresAt: row.expires_at };
+export function revokeSnapshot({ data }: { data: Creds }) {
+  return call<{ ok: true }>({
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "revoke", ...data }),
   });
+}
+
+export function readSnapshot({ data }: { data: { token: string } }) {
+  return call<
+    | { status: "ok"; payload: unknown; expiresAt: string }
+    | { status: "unavailable"; payload: null; expiresAt: null }
+  >({ method: "GET" }, `?token=${encodeURIComponent(data.token)}`);
+}

@@ -1,1 +1,144 @@
+name: Sanitize & Create Clean Branch
 
+on:
+  workflow_dispatch:
+    inputs:
+      target_branch:
+        description: 'Nome del branch pulito da creare o aggiornare'
+        required: true
+        default: 'main'
+  push:
+    branches:
+      - lovable # Si avvia in automatico a ogni push sul branch di lavoro 'lovable'
+
+jobs:
+  sanitize:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Permesso necessario per effettuare il push sul branch pulito
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Esegui pulizia e normalizzazione codice Mood Task
+        run: |
+          node -e '
+          const fs = require("fs");
+          const path = require("path");
+
+          // 1. Elimina cartelle e file proprietari Lovable
+          fs.rmSync(".lovable", { recursive: true, force: true });
+          fs.rmSync("src/lib/lovable-error-reporting.ts", { force: true });
+          fs.rmSync("src/integrations/lovable", { recursive: true, force: true });
+
+          // 2. Normalizza package.json rimuovendo dipendenze proprietarie
+          if (fs.existsSync("package.json")) {
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            if (pkg.devDependencies && pkg.devDependencies["@lovable.dev/vite-tanstack-config"]) {
+              delete pkg.devDependencies["@lovable.dev/vite-tanstack-config"];
+            }
+            if (pkg.dependencies && pkg.dependencies["@lovable.dev/cloud-auth-js"]) {
+              delete pkg.dependencies["@lovable.dev/cloud-auth-js"];
+            }
+            // Assicura la presenza del plugin Vite React standard se mancante
+            if (!pkg.devDependencies) pkg.devDependencies = {};
+            if (!pkg.devDependencies["@vitejs/plugin-react"]) {
+              pkg.devDependencies["@vitejs/plugin-react"] = "^5.2.0";
+            }
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+          }
+
+          // 3. Normalizza vite.config.ts con plugin standard e PWA di Mood Task
+          if (fs.existsSync("vite.config.ts")) {
+            const viteConfigClean = `import { defineConfig } from "vite";
+          import react from "@vitejs/plugin-react";
+          import tailwindcss from "@tailwindcss/vite";
+          import tsconfigPaths from "vite-tsconfig-paths";
+          import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+          import { VitePWA } from "vite-plugin-pwa";
+
+          export default defineConfig({
+            plugins: [
+              tanstackStart({
+                server: { entry: "server" },
+              }),
+              react(),
+              tailwindcss(),
+              tsconfigPaths(),
+              VitePWA({
+                strategies: "injectManifest",
+                registerType: "autoUpdate",
+                injectRegister: null,
+                srcDir: "src",
+                filename: "sw.ts",
+                devOptions: { enabled: false },
+                manifest: false,
+                outDir: "dist/client",
+                injectManifest: {
+                  globPatterns: ["**/*.{js,css,ico,png,svg,webmanifest,woff,woff2}"],
+                  globIgnores: ["**/sw.js", "**/workbox-*.js"],
+                  maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+                },
+              }),
+            ],
+          });
+          `;
+            fs.writeFileSync("vite.config.ts", viteConfigClean);
+          }
+
+          // 4. Pulisci src/routes/__root.tsx
+          const rootPath = "src/routes/__root.tsx";
+          if (fs.existsSync(rootPath)) {
+            let rootContent = fs.readFileSync(rootPath, "utf8");
+            // Rimuovi import del reporter
+            rootContent = rootContent.replace(/import\s*\{\s*reportLovableError\s*\}\s*from\s*["\x27][^"\x27]+["\x27];?\n?/g, "");
+            // Rimuovi la chiamata a reportLovableError nel blocco ErrorComponent
+            rootContent = rootContent.replace(/reportLovableError\([^)]*\);?/g, "");
+            // Rimuovi eventuali meta tag Twitter residui
+            rootContent = rootContent.replace(/\{\s*name:\s*["\x27]twitter:site["\x27],\s*content:\s*["\x27]@Lovable["\x27]\s*\},?\n?/g, "");
+            fs.writeFileSync(rootPath, rootContent);
+          }
+
+          // 5. Pulisci bunfig.toml se presente
+          if (fs.existsSync("bunfig.toml")) {
+            let bunfig = fs.readFileSync("bunfig.toml", "utf8");
+            bunfig = bunfig.replace(/minimumReleaseAgeExcludes\s*=.*?\n/g, "");
+            fs.writeFileSync("bunfig.toml", bunfig);
+          }
+
+          // 6. Pulisci disclaimer da AGENTS.md
+          if (fs.existsSync("AGENTS.md")) {
+            let agents = fs.readFileSync("AGENTS.md", "utf8");
+            agents = agents.replace(/<!-- LOVABLE:BEGIN -->[\s\S]*?<!-- LOVABLE:END -->\n*/g, "");
+            fs.writeFileSync("AGENTS.md", agents);
+          }
+          '
+
+      - name: Configura Git ed effettua il Push su branch pulito
+        run: |
+          TARGET_BRANCH="${{ github.event.inputs.target_branch || 'main' }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # Crea o si allinea sul branch target pulito (default: main)
+          git checkout -B "$TARGET_BRANCH"
+
+          # Stage di tutte le modifiche e cancellazioni
+          git add -A
+
+          # Esegue il commit solo se ci sono differenze effettive
+          if git diff --staged --quiet; then
+            echo "Nessuna modifica rilevata, il branch $TARGET_BRANCH è già pulito."
+          else
+            git commit -m "chore: sanitize and decouple codebase from Lovable artifacts"
+            git push origin "$TARGET_BRANCH" --force
+            echo "Branch $TARGET_BRANCH aggiornato con successo!"
+          fi

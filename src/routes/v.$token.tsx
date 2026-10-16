@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { readSnapshot } from "@/lib/happitune/share.functions";
 import { setReadOnlySnapshot, type LocalDb } from "@/lib/happitune/store";
@@ -30,7 +29,7 @@ export const Route = createFileRoute("/v/$token")({
 
 function SharedSession() {
   const { token } = Route.useParams();
-  const read = useServerFn(readSnapshot);
+  const read = readSnapshot;
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<"loading" | "ok" | "unavailable" | "error">("loading");
   const [target, setTarget] = useState<NavTarget>({ view: "oggi" });

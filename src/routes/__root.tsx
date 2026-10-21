@@ -12,7 +12,6 @@ import { Toaster } from "@/components/ui/sonner";
 import { registerServiceWorker } from "@/lib/happitune/pwa";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
   return (
@@ -40,7 +39,7 @@ function ErrorComponent({ error, reset }: import("@tanstack/react-router").Error
   console.error(error);
   const router = useRouter();
   useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    
   }, [error]);
 
   return (

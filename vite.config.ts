@@ -18,7 +18,8 @@ export default defineConfig({
         filename: "sw.ts",
         devOptions: { enabled: false },
         manifest: false,
-        outDir: "dist/client",
+        // Su Cloudflare Pages (CF_PAGES=1) Nitro pubblica i file statici direttamente in dist/.
+        outDir: process.env["CF_PAGES"] ? "dist" : "dist/client",
         injectManifest: {
           globPatterns: ["**/*.{js,css,ico,png,svg,webmanifest,woff,woff2}"],
           globIgnores: ["**/sw.js", "**/workbox-*.js"],

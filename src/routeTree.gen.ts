@@ -14,6 +14,8 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as AppCalendarioRouteImport } from './routes/_app.calendario'
 import { Route as AppGraficiRouteImport } from './routes/_app.grafici'
 import { Route as AppOggiRouteImport } from './routes/_app.oggi'
+import { Route as ApiShareRouteImport } from './routes/api/share'
+import { Route as ApiSyncRouteImport } from './routes/api/sync'
 import { Route as VTokenRouteImport } from './routes/v.$token'
 import { Route as AppGiornoDayRouteImport } from './routes/_app.giorno.$day'
 
@@ -41,6 +43,16 @@ const AppOggiRoute = AppOggiRouteImport.update({
   path: '/oggi',
   getParentRoute: () => AppRoute,
 } as any)
+const ApiShareRoute = ApiShareRouteImport.update({
+  id: '/api/share',
+  path: '/api/share',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSyncRoute = ApiSyncRouteImport.update({
+  id: '/api/sync',
+  path: '/api/sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VTokenRoute = VTokenRouteImport.update({
   id: '/v/$token',
   path: '/v/$token',
@@ -57,6 +69,8 @@ export interface FileRoutesByFullPath {
   '/calendario': typeof AppCalendarioRoute
   '/grafici': typeof AppGraficiRoute
   '/oggi': typeof AppOggiRoute
+  '/api/share': typeof ApiShareRoute
+  '/api/sync': typeof ApiSyncRoute
   '/v/$token': typeof VTokenRoute
   '/giorno/$day': typeof AppGiornoDayRoute
 }
@@ -65,6 +79,8 @@ export interface FileRoutesByTo {
   '/calendario': typeof AppCalendarioRoute
   '/grafici': typeof AppGraficiRoute
   '/oggi': typeof AppOggiRoute
+  '/api/share': typeof ApiShareRoute
+  '/api/sync': typeof ApiSyncRoute
   '/v/$token': typeof VTokenRoute
   '/giorno/$day': typeof AppGiornoDayRoute
 }
@@ -75,15 +91,32 @@ export interface FileRoutesById {
   '/_app/calendario': typeof AppCalendarioRoute
   '/_app/grafici': typeof AppGraficiRoute
   '/_app/oggi': typeof AppOggiRoute
+  '/api/share': typeof ApiShareRoute
+  '/api/sync': typeof ApiSyncRoute
   '/v/$token': typeof VTokenRoute
   '/_app/giorno/$day': typeof AppGiornoDayRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/calendario' | '/grafici' | '/oggi' | '/v/$token' | '/giorno/$day'
+    | '/'
+    | '/calendario'
+    | '/grafici'
+    | '/oggi'
+    | '/api/share'
+    | '/api/sync'
+    | '/v/$token'
+    | '/giorno/$day'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/calendario' | '/grafici' | '/oggi' | '/v/$token' | '/giorno/$day'
+  to:
+    | '/'
+    | '/calendario'
+    | '/grafici'
+    | '/oggi'
+    | '/api/share'
+    | '/api/sync'
+    | '/v/$token'
+    | '/giorno/$day'
   id:
     | '__root__'
     | '/'
@@ -91,6 +124,8 @@ export interface FileRouteTypes {
     | '/_app/calendario'
     | '/_app/grafici'
     | '/_app/oggi'
+    | '/api/share'
+    | '/api/sync'
     | '/v/$token'
     | '/_app/giorno/$day'
   fileRoutesById: FileRoutesById
@@ -98,6 +133,8 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
+  ApiShareRoute: typeof ApiShareRoute
+  ApiSyncRoute: typeof ApiSyncRoute
   VTokenRoute: typeof VTokenRoute
 }
 
@@ -138,6 +175,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppOggiRouteImport
       parentRoute: typeof AppRoute
     }
+    '/api/share': {
+      id: '/api/share'
+      path: '/api/share'
+      fullPath: '/api/share'
+      preLoaderRoute: typeof ApiShareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sync': {
+      id: '/api/sync'
+      path: '/api/sync'
+      fullPath: '/api/sync'
+      preLoaderRoute: typeof ApiSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/v/$token': {
       id: '/v/$token'
       path: '/v/$token'
@@ -174,6 +225,8 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
+  ApiShareRoute: ApiShareRoute,
+  ApiSyncRoute: ApiSyncRoute,
   VTokenRoute: VTokenRoute,
 }
 export const routeTree = rootRouteImport

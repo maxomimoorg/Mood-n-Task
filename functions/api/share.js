@@ -3,11 +3,12 @@
  * Binding richiesto: SHARES_KV (Workers KV).
  *
  * GET  /api/share?token=...                       -> lettura (nessun segreto)
- * POST /api/share { action: "publish", token, secret, payload } -> pubblica / rinnova (48h)
+ * POST /api/share { action: "publish", token, secret, payload } -> pubblica / rinnova (2 settimane)
+ * POST /api/share { action: "update",  token, secret, payload } -> aggiorna i dati, stessa scadenza
  * POST /api/share { action: "revoke",  token, secret }          -> revoca
  */
 
-const TTL_SECONDS = 48 * 60 * 60;
+const TTL_SECONDS = 14 * 24 * 60 * 60; // 2 settimane
 const MAX_BODY = 1024 * 1024; // 1 MiB
 const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
 const SECRET_RE = /^[A-Za-z0-9_-]{16,128}$/;
@@ -129,6 +130,19 @@ export async function onRequest(context) {
         expirationTtl: TTL_SECONDS,
       });
       return json({ ok: true, expiresAt });
+    }
+
+    if (action === "update") {
+      if (!validPayload(payload)) return fail(400, "Struttura dei dati non valida");
+      const existing = await loadRecord(kv, token);
+      if (!existing) return json({ status: "unavailable" });
+      if (!safeEqual(existing.secretHash, secretHash)) return fail(403, "Segreto non valido");
+      const ttl = Math.floor((new Date(existing.expiresAt).getTime() - Date.now()) / 1000);
+      if (ttl < 60) return json({ status: "unavailable" });
+      await kv.put(token, JSON.stringify({ secretHash, payload, expiresAt: existing.expiresAt }), {
+        expirationTtl: ttl,
+      });
+      return json({ ok: true, expiresAt: existing.expiresAt });
     }
 
     if (action === "revoke") {

@@ -40,13 +40,53 @@ export type CsvPreview = {
 };
 
 function escapeCsv(value: string): string {
-  if (value.includes(",") || value.includes('"') || value.includes("\n")) {
+  if (value.includes(",") || value.includes('"') || value.includes("\n") || value.includes("\r")) {
     return `"${value.replace(/"/g, '""')}"`;
   }
   return value;
 }
 
-function parseCsvLine(line: string): string[] {
+/**
+ * Parser CSV conforme a RFC 4180: gestisce campi tra virgolette che contengono
+ * virgole, virgolette raddoppiate e ritorni a capo (\n o \r\n).
+ */
+export function parseCsvRecords(text: string): string[][] {
+  const records: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+  const input = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+    if (inQuotes) {
+      if (char === '"') {
+        if (input[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else inQuotes = false;
+      } else field += char;
+      continue;
+    }
+    if (char === '"') inQuotes = true;
+    else if (char === ",") {
+      row.push(field);
+      field = "";
+    } else if (char === "\n" || char === "\r") {
+      if (char === "\r" && input[i + 1] === "\n") i++;
+      row.push(field);
+      records.push(row);
+      row = [];
+      field = "";
+    } else field += char;
+  }
+  if (field !== "" || row.length > 0) {
+    row.push(field);
+    records.push(row);
+  }
+  return records;
+}
+
+export function parseCsvLine(line: string): string[] {
   const values: string[] = [];
   let current = "";
   let inQuotes = false;
@@ -138,13 +178,13 @@ export function buildCsv(
 
 export function parseCsv(text: string): CsvParseResult {
   const result: CsvParseResult = { rows: [], metadata: { activities: [] }, errors: [] };
-  const lines = text.split("\n").filter((line) => line.trim() !== "");
+  const lines = parseCsvRecords(text).filter((cells) => cells.some((c) => c.trim() !== ""));
   if (lines.length === 0) {
     result.errors.push("Il file CSV è vuoto.");
     return result;
   }
 
-  const metadataIndex = lines.findIndex((line) => line.trim() === CSV_METADATA_MARKER);
+  const metadataIndex = lines.findIndex((cells) => (cells[0] ?? "").trim() === CSV_METADATA_MARKER);
   const dataLines = metadataIndex >= 0 ? lines.slice(0, metadataIndex) : lines;
   const metadataLines = metadataIndex >= 0 ? lines.slice(metadataIndex + 1) : [];
 
@@ -153,7 +193,7 @@ export function parseCsv(text: string): CsvParseResult {
     return result;
   }
 
-  const header = parseCsvLine(dataLines[0]!);
+  const header = dataLines[0]!;
   const activityColumns: { name: string; emoji: string; valueIndex: number; noteIndex: number }[] = [];
   let moodAverageIndex = -1;
   let moodValuesIndex = -1;
@@ -206,7 +246,7 @@ export function parseCsv(text: string): CsvParseResult {
   }
 
   for (let rowIndex = 1; rowIndex < dataLines.length; rowIndex++) {
-    const cells = parseCsvLine(dataLines[rowIndex]!);
+    const cells = dataLines[rowIndex]!;
     const day = cells[dayIndex]?.trim() ?? "";
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
       result.errors.push(`Riga ${rowIndex + 1}: data non valida "${day}".`);
@@ -239,13 +279,13 @@ export function parseCsv(text: string): CsvParseResult {
   }
 
   if (metadataLines.length > 0) {
-    const metaHeader = parseCsvLine(metadataLines[0]!);
+    const metaHeader = metadataLines[0]!;
     const nameIndex = metaHeader.findIndex((h) => normalizeHeader(h) === "nome");
     const emojiIndex = metaHeader.findIndex((h) => normalizeHeader(h) === "emoji");
     const colorIndex = metaHeader.findIndex((h) => normalizeHeader(h) === "colore");
     const orderIndex = metaHeader.findIndex((h) => normalizeHeader(h) === "ordine");
     for (let i = 1; i < metadataLines.length; i++) {
-      const cells = parseCsvLine(metadataLines[i]!);
+      const cells = metadataLines[i]!;
       if (normalizeHeader(cells[0] ?? "") === "ordine visualizzazione") {
         result.metadata.sortMode = cells[1]?.trim() ?? "";
         result.metadata.sortDirection = cells[2]?.trim() ?? "";

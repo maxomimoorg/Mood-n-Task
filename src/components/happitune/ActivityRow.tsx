@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useAutosaveNote } from "@/hooks/use-autosave-note";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ChevronUp, GripVertical, MessageCircle, MoreHorizontal } from "lucide-react";
@@ -32,11 +33,12 @@ export function ActivityRow({
   const done = entry?.done ?? false;
   const note = entry?.note ?? "";
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(note);
+  const { draft, setDraft, flush: flushNote } = useAutosaveNote(note, onNote, {
+    disabled: readOnly,
+  });
   const [celebrate, setCelebrate] = useState(false);
   const timer = useRef<number | undefined>(undefined);
 
-  useEffect(() => setDraft(note), [note]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   function toggle() {
@@ -158,7 +160,7 @@ export function ActivityRow({
             autoFocus
             placeholder="Nota del giorno…"
             onChange={(event) => setDraft(limitNote(event.target.value))}
-            onBlur={() => !readOnly && draft !== note && onNote(draft)}
+            onBlur={flushNote}
             className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground md:text-lg"
           />
           <div className="flex items-center justify-between pt-1">
@@ -167,7 +169,7 @@ export function ActivityRow({
               type="button"
               aria-label="Chiudi note"
               onClick={() => {
-                if (draft !== note) onNote(draft);
+                flushNote();
                 setOpen(false);
               }}
               className="rounded-full p-1 text-muted-foreground hover:text-foreground"

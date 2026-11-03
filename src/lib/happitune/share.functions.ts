@@ -3,8 +3,8 @@
  * Solo browser (usato da gestori di eventi e useEffect).
  */
 
-/** Durata massima di una condivisione: 48 ore. */
-export const SHARE_DURATION_MS = 48 * 60 * 60 * 1000;
+/** Durata massima di una condivisione: 2 settimane (14 giorni). */
+export const SHARE_DURATION_MS = 14 * 24 * 60 * 60 * 1000;
 
 type Creds = { token: string; secret: string };
 
@@ -24,6 +24,15 @@ export function publishSnapshot({ data }: { data: Creds & { payload: unknown } }
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "publish", ...data }),
+  });
+}
+
+/** Aggiorna i dati di una condivisione attiva mantenendo la stessa scadenza. */
+export function updateSnapshot({ data }: { data: Creds & { payload: unknown } }) {
+  return call<{ ok: true; expiresAt: string } | { status: "unavailable" }>({
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "update", ...data }),
   });
 }
 

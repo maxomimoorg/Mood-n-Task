@@ -1,6 +1,9 @@
 import { queryOptions } from "@tanstack/react-query";
+import type { CsvParseResult } from "./csv";
+import { applyCsvImport, type ImportMode } from "./import";
 import {
   emptyDb,
+  initDb,
   isReadOnly,
   mutateDb,
   newId,
@@ -57,13 +60,14 @@ export const activitiesQuery = () =>
   queryOptions({
     queryKey: ["activities"],
     queryFn: async (): Promise<Activity[]> =>
-      [...readDb().activities].sort((a, b) => a.position - b.position),
+      (await initDb(), [...readDb().activities]).sort((a, b) => a.position - b.position),
   });
 
 export const dayQuery = (day: string) =>
   queryOptions({
     queryKey: ["day", day],
     queryFn: async (): Promise<{ entries: DayActivity[]; moods: MoodEntry[]; moodNote: string }> => {
+      await initDb();
       const db = readDb();
       return {
         entries: db.dayActivities
@@ -79,6 +83,7 @@ export const historyQuery = () =>
   queryOptions({
     queryKey: ["history"],
     queryFn: async (): Promise<HistoryDay[]> => {
+      await initDb();
       const db = readDb();
       const map = new Map<string, HistoryDay>();
       const ensure = (day: string) => {
@@ -114,6 +119,7 @@ export const allDataQuery = () =>
   queryOptions({
     queryKey: ["all-data"],
     queryFn: async (): Promise<ExportData> => {
+      await initDb();
       const db = readDb();
       return {
         activities: [...db.activities].sort((a, b) => a.position - b.position),
@@ -181,16 +187,6 @@ export async function setMoodNote(day: string, moodNote: string) {
   });
 }
 
-export async function setMoodNotesBatch(inputs: { day: string; mood_note: string }[]) {
-  if (inputs.length === 0) return;
-  assertWritable();
-  mutateDb((db) => {
-    const map = new Map(db.dayNotes.map((row) => [row.day, row.mood_note]));
-    for (const input of inputs) map.set(input.day, input.mood_note);
-    db.dayNotes = [...map.entries()].map(([day, mood_note]) => ({ day, mood_note }));
-  });
-}
-
 export async function createActivity(input: {
   name: string;
   emoji: string;
@@ -200,15 +196,6 @@ export async function createActivity(input: {
   assertWritable();
   mutateDb((db) => {
     db.activities = [...db.activities, { id: newId(), ...input }];
-  });
-}
-
-export async function createActivitiesBatch(
-  inputs: { name: string; emoji: string; color: string; position: number }[],
-) {
-  assertWritable();
-  mutateDb((db) => {
-    db.activities = [...db.activities, ...inputs.map((input) => ({ id: newId(), ...input }))];
   });
 }
 
@@ -256,53 +243,19 @@ export async function addMoodEntry(day: string, level: number) {
   await addMood(day, level);
 }
 
-export async function upsertDayActivitiesBatch(
-  inputs: { day: string; activity_id: string; done?: boolean; note?: string }[],
-  onProgress?: (done: number, total: number) => void,
-) {
-  assertWritable();
-  mutateDb((db) => {
-    inputs.forEach((input, i) => {
-      upsertRow(db, input);
-      if ((i + 1) % 500 === 0) onProgress?.(i + 1, inputs.length);
-    });
-  });
-  onProgress?.(inputs.length, inputs.length);
-}
-
-export async function addMoodEntriesBatch(
-  inputs: { day: string; level: number }[],
-  onProgress?: (done: number, total: number) => void,
-) {
-  assertWritable();
-  mutateDb((db) => {
-    db.moodEntries = [
-      ...db.moodEntries,
-      ...inputs.map((input) => ({ id: newId(), day: input.day, level: input.level })),
-    ];
-  });
-  onProgress?.(inputs.length, inputs.length);
-}
-
-export async function deleteAllUserData() {
-  assertWritable();
-  mutateDb((db) => {
-    db.dayActivities = [];
-    db.moodEntries = [];
-  });
-}
-
-/** Cancella tutte le attività (con le righe giornaliere collegate). */
-export async function deleteAllActivities() {
-  assertWritable();
-  mutateDb((db) => {
-    db.activities = [];
-    db.dayActivities = [];
-  });
-}
-
 /** Reset completo: umore, giorni, note e attività. */
 export async function resetAllUserData() {
   assertWritable();
   mutateDb(() => emptyDb());
+}
+
+/** Importa un backup CSV nei dati locali (vedi `applyCsvImport` per le regole). */
+export async function importCsv(
+  parsed: CsvParseResult,
+  mode: ImportMode,
+  options: { palette: readonly string[]; maxMoodsPerDay: number },
+) {
+  assertWritable();
+  await initDb();
+  mutateDb((db) => applyCsvImport(db, parsed, mode, options));
 }

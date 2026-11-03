@@ -40,12 +40,14 @@ export function shareUrl(token: string): string {
   return `${window.location.origin}/v/${token}`;
 }
 
-/** Conto alla rovescia in formato HH:MM:SS (48:00:00 all'attivazione). */
+/** Conto alla rovescia: "13g 23:59:59" quando mancano giorni, altrimenti HH:MM:SS. */
 export function formatCountdown(msLeft: number): string {
   const total = Math.max(0, Math.floor(msLeft / 1000));
-  const hours = Math.floor(total / 3600);
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const seconds = total % 60;
   const pad = (value: number) => `${value}`.padStart(2, "0");
-  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+  const clock = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+  return days > 0 ? `${days}g ${clock}` : clock;
 }

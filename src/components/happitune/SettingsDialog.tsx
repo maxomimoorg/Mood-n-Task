@@ -4,13 +4,8 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
 import {
   allDataQuery,
-  createActivitiesBatch,
-  deleteAllUserData,
-  deleteAllActivities,
+  importCsv,
   resetAllUserData,
-  upsertDayActivitiesBatch,
-  addMoodEntriesBatch,
-  activitiesQuery,
 } from "@/lib/happitune/data";
 import {
   buildCsvFromExport,
@@ -23,6 +18,7 @@ import {
 import { ACTIVITY_COLORS } from "@/lib/happitune/colors";
 import { MAX_MOOD_ENTRIES_PER_DAY } from "@/lib/happitune/mood";
 import { ShareSection } from "./ShareSection";
+import { SyncSection } from "./SyncSection";
 
 /** Nome del file di backup: Mood-Task-backup-GG-MM-AAAA.csv */
 function backupFileName(date = new Date()): string {
@@ -41,7 +37,6 @@ export function SettingsDialog({
 }) {
   const queryClient = useQueryClient();
   const { data: allData } = useQuery({ ...allDataQuery(), enabled: open });
-  const { data: activities } = useQuery({ ...activitiesQuery(), enabled: open });
   const [importing, setImporting] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [preview, setPreview] = useState<CsvPreview | null>(null);
@@ -82,14 +77,14 @@ export function SettingsDialog({
   }
 
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
-    if (!activities) return;
+    if (!allData) return;
     const file = event.target.files?.[0];
     if (!file) return;
     setImporting(true);
     try {
       const text = await file.text();
       const parsed = parseCsv(text);
-      const preview = previewImport(parsed, activities);
+      const preview = previewImport(parsed, allData.activities);
       setPreview(preview);
       setParsed(parsed);
     } finally {
@@ -99,59 +94,16 @@ export function SettingsDialog({
   }
 
   async function confirmImport() {
-    if (!parsed || parsed.rows.length === 0 || !allData || !activities) return;
+    if (!parsed || parsed.rows.length === 0) return;
     setImporting(true);
     try {
-      const keptActivities = importMode === "merge" ? activities : [];
-      const activityNameToId = new Map(keptActivities.map((a) => [a.name, a.id]));
-      const missingNames = new Set<string>();
-      for (const row of parsed.rows) {
-        for (const name of row.activities.keys()) {
-          if (!activityNameToId.has(name)) missingNames.add(name);
-        }
-      }
-
-      await deleteAllUserData();
-      if (importMode === "replace") await deleteAllActivities();
-
-      if (missingNames.size > 0) {
-        const metadataActivities = new Map(
-          parsed.metadata.activities.map((a) => [a.name, { emoji: a.emoji, color: a.color }]),
-        );
-        const inputs = [...missingNames].map((name, index) => ({
-          name,
-          emoji: metadataActivities.get(name)?.emoji ?? "⭐",
-          color:
-            metadataActivities.get(name)?.color ||
-            ACTIVITY_COLORS[(keptActivities.length + index) % ACTIVITY_COLORS.length]!,
-          position: keptActivities.length + index,
-        }));
-        await createActivitiesBatch(inputs);
-        await queryClient.invalidateQueries({ queryKey: ["activities"] });
-        const refreshed = await queryClient.fetchQuery(activitiesQuery());
-        for (const activity of refreshed) {
-          activityNameToId.set(activity.name, activity.id);
-        }
-      }
-
-      const dayActivityInputs = [];
-      const moodInputs = [];
-      for (const row of parsed.rows) {
-        for (const [name, { done, note }] of row.activities) {
-          const id = activityNameToId.get(name);
-          if (!id) continue;
-          dayActivityInputs.push({ day: row.day, activity_id: id, done, note });
-        }
-        for (const level of row.moodValues.slice(0, MAX_MOOD_ENTRIES_PER_DAY)) {
-          moodInputs.push({ day: row.day, level });
-        }
-      }
-
-      const total = dayActivityInputs.length + moodInputs.length;
+      const total = parsed.rows.length;
       setProgress({ done: 0, total });
-      await upsertDayActivitiesBatch(dayActivityInputs, (done) => setProgress({ done, total }));
-      const base = dayActivityInputs.length;
-      await addMoodEntriesBatch(moodInputs, (done) => setProgress({ done: base + done, total }));
+      await importCsv(parsed, importMode, {
+        palette: ACTIVITY_COLORS,
+        maxMoodsPerDay: MAX_MOOD_ENTRIES_PER_DAY,
+      });
+      setProgress({ done: total, total });
 
       await queryClient.invalidateQueries();
       setPreview(null);
@@ -195,7 +147,7 @@ export function SettingsDialog({
                   <Button
                     variant="secondary"
                     onClick={() => fileRef.current?.click()}
-                    disabled={!activities}
+                    disabled={!allData}
                   >
                     Importa CSV
                   </Button>
@@ -271,6 +223,8 @@ export function SettingsDialog({
                   </div>
                 ) : null}
               </div>
+
+              <SyncSection />
 
               <ShareSection />
 

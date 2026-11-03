@@ -46,7 +46,7 @@ export function ShareSection() {
     saveShareState(cleared);
     setState(cleared);
     void revokeRef.current({ data: { token: state.token, secret: state.secret } }).catch(() => {});
-    toast("Condivisione scaduta", { description: "Sono passate 48 ore: l'accesso è stato chiuso." });
+    toast("Condivisione scaduta", { description: "Sono passate 2 settimane: l'accesso è stato chiuso." });
   }, [now, state]);
 
   async function toggle(next: boolean) {
@@ -64,7 +64,7 @@ export function ShareSection() {
           data: { token: current.token, secret: current.secret, payload: readDb() },
         });
         update({ ...current, expiresAt: result.expiresAt });
-        toast("Condivisione attiva", { description: "Il link resta valido per 48 ore." });
+        toast("Condivisione attiva", { description: "Il link resta valido per 2 settimane." });
       } else {
         await revoke({ data: { token: current.token, secret: current.secret } });
         update({ ...current, expiresAt: null });
@@ -98,7 +98,7 @@ export function ShareSection() {
       <p className="text-xs uppercase tracking-wide text-muted-foreground">Condivisione</p>
       <p className="pt-1 text-xs text-muted-foreground">
         Genera un link di sola visualizzazione: chi lo apre vede i tuoi dati senza poterli
-        modificare. Richiede internet.
+        modificare. Mentre è attiva, i dati si aggiornano da soli. Richiede internet.
       </p>
 
       {state ? (

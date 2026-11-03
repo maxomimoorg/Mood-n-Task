@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useAutosaveNote } from "@/hooks/use-autosave-note";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MoodBattery, MoodBatteryVertical } from "./MoodBattery";
 import { MAX_MOOD_ENTRIES_PER_DAY, moodAverage, moodEmoji } from "@/lib/happitune/mood";
@@ -21,16 +22,12 @@ export function MoodModule({
   readOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(moodNote);
+  const { draft, setDraft, flush: saveNote } = useAutosaveNote(moodNote, onNote, {
+    disabled: readOnly,
+  });
   const average = moodAverage(moods.map((mood) => mood.level));
   const full = readOnly || moods.length >= MAX_MOOD_ENTRIES_PER_DAY;
   const hasNote = moodNote.trim().length > 0;
-
-  useEffect(() => setDraft(moodNote), [moodNote]);
-
-  function saveNote() {
-    if (!readOnly && draft !== moodNote) onNote(draft);
-  }
 
   return (
     <section className="flex flex-wrap items-stretch gap-3 md:gap-4">

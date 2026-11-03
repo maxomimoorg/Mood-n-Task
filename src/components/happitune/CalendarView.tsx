@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
+import { buildCalendarDays, yearLabel } from "@/lib/happitune/calendar";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { BarChart3, Circle, Eye, EyeOff, Settings, Star, X } from "lucide-react";
@@ -23,7 +25,6 @@ export function CalendarView() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const today = todayKey();
   const listRef = useRef<HTMLUListElement>(null);
-  const [visibleYear, setVisibleYear] = useState<string>(String(yearOf(today)));
 
   // Visualizzazione dei segni: emoji (predefinito) o pallini, con modalità lampeggio.
   const [markMode, setMarkMode] = useState<MarkMode>("emoji");
@@ -106,26 +107,7 @@ export function CalendarView() {
   }, [slots.length, listWidth]);
 
   // Giorni completi: si generano anche quelli mancanti tra oggi e il più vecchio registrato.
-  const days = useMemo(() => {
-    const byDay = new Map(history.map((entry) => [entry.day, entry]));
-    const oldest = history.reduce<string | null>(
-      (min, entry) => (min === null || entry.day < min ? entry.day : min),
-      null,
-    );
-    const rows: typeof history = [];
-    const cursor = new Date(`${today}T00:00:00`);
-    const limit = new Date(`${oldest ?? today}T00:00:00`);
-    while (cursor >= limit) {
-      const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(
-        cursor.getDate(),
-      ).padStart(2, "0")}`;
-      rows.push(byDay.get(key) ?? { day: key, activityIds: [], moodLevels: [], hasData: false });
-      cursor.setDate(cursor.getDate() - 1);
-    }
-    // Eventuali giorni futuri già registrati restano in cima.
-    const extra = history.filter((entry) => entry.day > today).sort((a, b) => (a.day < b.day ? 1 : -1));
-    return [...extra, ...rows];
-  }, [history, today]);
+  const days = useMemo(() => buildCalendarDays(history, today), [history, today]);
 
   const visibleDays = useMemo(
     () => (hideEmpty ? days.filter((entry) => entry.hasData || entry.day === today) : days),
@@ -136,27 +118,29 @@ export function CalendarView() {
     window.scrollTo({ top: 0 });
   }, []);
 
-  useEffect(() => {
-    function onScroll() {
-      const rows = listRef.current?.querySelectorAll<HTMLElement>("[data-year]");
-      if (!rows) return;
-      const years = new Set<number>();
-      for (const row of rows) {
-        const rect = row.getBoundingClientRect();
-        if (rect.bottom > 0 && rect.top < window.innerHeight - 70) {
-          years.add(Number(row.dataset["year"]));
-        }
-      }
-      if (years.size === 0) return;
-      const sorted = [...years].sort((a, b) => a - b);
-      setVisibleYear(
-        sorted.length > 1 ? `${sorted[0]}/${sorted[sorted.length - 1]}` : String(sorted[0]),
-      );
-    }
-    window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [days]);
+  // Lista virtualizzata: nel DOM restano solo le righe visibili (più un margine).
+  const [listOffset, setListOffset] = useState(0);
+  useLayoutEffect(() => {
+    setListOffset(listRef.current?.offsetTop ?? 0);
+  }, []);
+  const virtualizer = useWindowVirtualizer({
+    count: visibleDays.length,
+    estimateSize: () => 56,
+    overscan: 8,
+    scrollMargin: listOffset,
+    getItemKey: (index) => visibleDays[index]!.day,
+  });
+  const virtualItems = virtualizer.getVirtualItems();
+
+  // Anno visibile calcolato dalle posizioni note al virtualizzatore: nessuna misura del DOM.
+  const scrollTop = virtualizer.scrollOffset ?? 0;
+  const viewportHeight = typeof window === "undefined" ? 0 : window.innerHeight - 70;
+  const visibleYear =
+    yearLabel(
+      virtualItems
+        .filter((item) => item.end > scrollTop && item.start < scrollTop + viewportHeight)
+        .map((item) => yearOf(visibleDays[item.index]!.day)),
+    ) ?? String(yearOf(today));
 
   const iconClass = "rounded-full p-2 text-muted-foreground hover:text-foreground md:p-3";
 
@@ -222,8 +206,13 @@ export function CalendarView() {
         </nav>
       </header>
 
-      <ul ref={listRef} className="space-y-2 pt-4">
-        {visibleDays.map((entry) => {
+      <ul
+        ref={listRef}
+        className="relative mt-4"
+        style={{ height: virtualizer.getTotalSize() }}
+      >
+        {virtualItems.map((item) => {
+          const entry = visibleDays[item.index]!;
           const average = moodAverage(entry.moodLevels);
           const isToday = entry.day === today;
           const parts = formatCalendarDateParts(entry.day);
@@ -285,7 +274,13 @@ export function CalendarView() {
           );
 
           return (
-            <li key={entry.day} data-year={yearOf(entry.day)}>
+            <li
+              key={item.key}
+              data-index={item.index}
+              ref={virtualizer.measureElement}
+              className="absolute left-0 top-0 w-full pb-2"
+              style={{ transform: `translateY(${item.start - virtualizer.options.scrollMargin}px)` }}
+            >
               {readOnly ? (
                 <NavAction
                   target={{ view: "giorno", day: entry.day }}

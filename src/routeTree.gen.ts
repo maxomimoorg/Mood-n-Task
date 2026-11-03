@@ -11,6 +11,9 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as FaviconDotpngRouteImport } from './routes/favicon[.]png'
+import { Route as Icon192DotpngRouteImport } from './routes/icon-192[.]png'
+import { Route as Icon512DotpngRouteImport } from './routes/icon-512[.]png'
 import { Route as AppCalendarioRouteImport } from './routes/_app.calendario'
 import { Route as AppGraficiRouteImport } from './routes/_app.grafici'
 import { Route as AppOggiRouteImport } from './routes/_app.oggi'
@@ -26,6 +29,21 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AppRoute = AppRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaviconDotpngRoute = FaviconDotpngRouteImport.update({
+  id: '/favicon.png',
+  path: '/favicon.png',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const Icon192DotpngRoute = Icon192DotpngRouteImport.update({
+  id: '/icon-192.png',
+  path: '/icon-192.png',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const Icon512DotpngRoute = Icon512DotpngRouteImport.update({
+  id: '/icon-512.png',
+  path: '/icon-512.png',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppCalendarioRoute = AppCalendarioRouteImport.update({
@@ -66,6 +84,9 @@ const AppGiornoDayRoute = AppGiornoDayRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/favicon.png': typeof FaviconDotpngRoute
+  '/icon-192.png': typeof Icon192DotpngRoute
+  '/icon-512.png': typeof Icon512DotpngRoute
   '/calendario': typeof AppCalendarioRoute
   '/grafici': typeof AppGraficiRoute
   '/oggi': typeof AppOggiRoute
@@ -76,6 +97,9 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/favicon.png': typeof FaviconDotpngRoute
+  '/icon-192.png': typeof Icon192DotpngRoute
+  '/icon-512.png': typeof Icon512DotpngRoute
   '/calendario': typeof AppCalendarioRoute
   '/grafici': typeof AppGraficiRoute
   '/oggi': typeof AppOggiRoute
@@ -88,6 +112,9 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
+  '/favicon.png': typeof FaviconDotpngRoute
+  '/icon-192.png': typeof Icon192DotpngRoute
+  '/icon-512.png': typeof Icon512DotpngRoute
   '/_app/calendario': typeof AppCalendarioRoute
   '/_app/grafici': typeof AppGraficiRoute
   '/_app/oggi': typeof AppOggiRoute
@@ -100,6 +127,9 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/favicon.png'
+    | '/icon-192.png'
+    | '/icon-512.png'
     | '/calendario'
     | '/grafici'
     | '/oggi'
@@ -110,6 +140,9 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/favicon.png'
+    | '/icon-192.png'
+    | '/icon-512.png'
     | '/calendario'
     | '/grafici'
     | '/oggi'
@@ -121,6 +154,9 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_app'
+    | '/favicon.png'
+    | '/icon-192.png'
+    | '/icon-512.png'
     | '/_app/calendario'
     | '/_app/grafici'
     | '/_app/oggi'
@@ -133,6 +169,9 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
+  FaviconDotpngRoute: typeof FaviconDotpngRoute
+  Icon192DotpngRoute: typeof Icon192DotpngRoute
+  Icon512DotpngRoute: typeof Icon512DotpngRoute
   ApiShareRoute: typeof ApiShareRoute
   ApiSyncRoute: typeof ApiSyncRoute
   VTokenRoute: typeof VTokenRoute
@@ -152,6 +191,27 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/favicon.png': {
+      id: '/favicon.png'
+      path: '/favicon.png'
+      fullPath: '/favicon.png'
+      preLoaderRoute: typeof FaviconDotpngRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/icon-192.png': {
+      id: '/icon-192.png'
+      path: '/icon-192.png'
+      fullPath: '/icon-192.png'
+      preLoaderRoute: typeof Icon192DotpngRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/icon-512.png': {
+      id: '/icon-512.png'
+      path: '/icon-512.png'
+      fullPath: '/icon-512.png'
+      preLoaderRoute: typeof Icon512DotpngRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/calendario': {
@@ -225,6 +285,9 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
+  FaviconDotpngRoute: FaviconDotpngRoute,
+  Icon192DotpngRoute: Icon192DotpngRoute,
+  Icon512DotpngRoute: Icon512DotpngRoute,
   ApiShareRoute: ApiShareRoute,
   ApiSyncRoute: ApiSyncRoute,
   VTokenRoute: VTokenRoute,

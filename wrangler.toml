@@ -1,3 +1,7 @@
 name = "mood-n-task"
 compatibility_date = "2026-10-21"
 pages_build_output_dir = "dist/client"
+
+[[kv_namespaces]]
+binding = "SHARES_KV"
+id = "b39b82615f83499396095b2e6365c9f2"

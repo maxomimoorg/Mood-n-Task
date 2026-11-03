@@ -17,6 +17,7 @@ import {
   type SyncConfig,
   type SyncStatus,
 } from "@/lib/happitune/sync";
+import { initDb, pendingSyncCount, subscribeDb } from "@/lib/happitune/store";
 
 function statusText(status: SyncStatus): string {
   const time = (iso: string | null) =>
@@ -45,6 +46,12 @@ export function SyncSection() {
   const [showCode, setShowCode] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState(0);
+
+  useEffect(() => {
+    void initDb().then(() => setPending(pendingSyncCount()));
+    return subscribeDb(() => setPending(pendingSyncCount()));
+  }, []);
 
   useEffect(() => {
     setConfig(loadSyncConfig());
@@ -122,7 +129,12 @@ export function SyncSection() {
       {config ? (
         <div className="space-y-3 pt-3">
           <div className="flex items-center justify-between gap-2 text-sm">
-            <span className="text-muted-foreground">{statusText(status)}</span>
+            <span className="text-muted-foreground">
+              {statusText(status)}
+              {pending > 0 && status.kind !== "syncing"
+                ? ` · ${pending} ${pending === 1 ? "modifica in attesa" : "modifiche in attesa"}`
+                : ""}
+            </span>
             <Button size="sm" variant="secondary" onClick={manualSync} disabled={busy} aria-label="Sincronizza ora">
               <RefreshCw className={`h-4 w-4 ${status.kind === "syncing" ? "animate-spin" : ""}`} />
             </Button>

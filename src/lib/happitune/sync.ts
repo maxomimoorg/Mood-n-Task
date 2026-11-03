@@ -4,7 +4,19 @@
  */
 import { canonical, mergeSync, type SyncState } from "./sync-merge";
 import { decryptJson, deriveSyncKeys, encryptJson, normalizeSyncCode, type SyncKeys } from "./sync-crypto";
-import { applySyncedState, flushWrites, initDb, isReadOnly, normalize, readDb, readSyncMeta } from "./store";
+import { resolveConflicts } from "./sync-conflicts";
+import {
+  ackSyncQueue,
+  applySyncedState,
+  archiveConflicts,
+  flushWrites,
+  initDb,
+  isReadOnly,
+  normalize,
+  readDb,
+  readSyncMeta,
+  readSyncQueue,
+} from "./store";
 
 const KEY = "moodtask.sync.v1";
 
@@ -100,12 +112,22 @@ async function runSync(): Promise<boolean> {
     const { syncId, authKey, key } = await keysFor(config.code);
     let localChanged = false;
     for (let attempt = 0; attempt < 4; attempt++) {
-      const local: SyncState = { db: readDb(), meta: readSyncMeta() };
+      const sentQueue = { ...readSyncQueue() };
+      let local: SyncState = { db: readDb(), meta: readSyncMeta() };
       const remote = await api<Remote>({ action: "get", id: syncId, auth: authKey });
       let remoteState: SyncState | null = null;
       if (remote.status === "ok") {
         const parsed = await decryptJson<SyncState>(key, remote.data);
         remoteState = { db: normalize(parsed.db), meta: parsed.meta ?? {} };
+      }
+      if (remoteState) {
+        const resolved = resolveConflicts(local, remoteState, sentQueue, Date.now());
+        if (resolved.conflicts.length) archiveConflicts(resolved.conflicts);
+        if (canonical(resolved.local) !== canonical(local)) {
+          applySyncedState(resolved.local.db, resolved.local.meta);
+          localChanged = true;
+        }
+        local = resolved.local;
       }
       const merged = remoteState ? mergeSync(local, remoteState) : local;
       const mergedKey = canonical(merged);
@@ -114,9 +136,13 @@ async function runSync(): Promise<boolean> {
         localChanged = true;
         await flushWrites();
       }
-      if (remoteState && mergedKey === canonical(remoteState)) break;
+      if (remoteState && mergedKey === canonical(remoteState)) {
+        ackSyncQueue(sentQueue);
+        break;
+      }
       try {
         await api({ action: "put", id: syncId, auth: authKey, version: remote.version, data: await encryptJson(key, merged) });
+        ackSyncQueue(sentQueue);
         break;
       } catch (error) {
         if (error instanceof HttpError && error.status === 409) continue; // un altro dispositivo ha scritto: riprova

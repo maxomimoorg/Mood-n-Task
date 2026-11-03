@@ -9,6 +9,7 @@
  */
 import Dexie, { type Table } from "dexie";
 import { stampChanges, type MetaEntry, type SyncMeta } from "./sync-merge";
+import type { ConflictRecord, QueueEntry, SyncQueue } from "./sync-conflicts";
 
 export type Activity = {
   id: string;
@@ -51,6 +52,8 @@ class MoodTaskDexie extends Dexie {
   moodEntries!: Table<MoodEntryRow, string>;
   dayNotes!: Table<DayNoteRow, string>;
   syncMeta!: Table<MetaEntry & { k: string }, string>;
+  syncQueue!: Table<QueueEntry & { k: string }, string>;
+  syncConflicts!: Table<ConflictRecord & { id?: number }, number>;
 
   constructor() {
     super("MoodTaskDb");
@@ -62,6 +65,8 @@ class MoodTaskDexie extends Dexie {
     });
     // v2: orari di modifica e cancellazioni, per la sincronizzazione tra dispositivi.
     this.version(2).stores({ syncMeta: "k" });
+    // v3: coda persistente delle modifiche non ancora sincronizzate + archivio conflitti.
+    this.version(3).stores({ syncQueue: "k", syncConflicts: "++id, at" });
   }
 }
 
@@ -78,6 +83,7 @@ export function isReadOnly(): boolean {
 
 let cache: LocalDb | null = null;
 let meta: SyncMeta = {};
+let queue: SyncQueue = {};
 let dexie: MoodTaskDexie | null = null;
 let initPromise: Promise<void> | null = null;
 let writeChain: Promise<void> = Promise.resolve();
@@ -115,13 +121,16 @@ async function loadFromIndexedDb(): Promise<void> {
     return;
   }
   dexie = new MoodTaskDexie();
-  const [activities, dayActivities, moodEntries, dayNotes, metaRows] = await Promise.all([
+  const [activities, dayActivities, moodEntries, dayNotes, metaRows, queueRows] = await Promise.all([
     dexie.activities.toArray(),
     dexie.dayActivities.toArray(),
     dexie.moodEntries.toArray(),
     dexie.dayNotes.toArray(),
     dexie.syncMeta.toArray(),
+    dexie.syncQueue.toArray(),
   ]);
+  queue = {};
+  for (const { k, ...entry } of queueRows) queue[k] = entry;
   meta = {};
   for (const { k, ...entry } of metaRows) meta[k] = entry;
   const loaded: LocalDb = { activities, dayActivities, moodEntries, dayNotes };
@@ -213,13 +222,28 @@ async function persistMeta(changed: SyncMeta) {
   if (rows.length) await dexie.syncMeta.bulkPut(rows);
 }
 
+async function persistQueue(changed: SyncQueue) {
+  if (!dexie) return;
+  const rows = Object.entries(changed).map(([k, entry]) => ({ k, ...entry }));
+  if (rows.length) await dexie.syncQueue.bulkPut(rows);
+}
+
 function commit(next: LocalDb, changedMeta: SyncMeta, source: ChangeSource) {
   const prev = cache ?? emptyDb();
+  const queued: SyncQueue = {};
+  if (source === "local") {
+    for (const [k, entry] of Object.entries(changedMeta)) {
+      // `base` = orario dell'ultima versione nota prima della modifica locale
+      queued[k] = { t: entry.t, base: queue[k]?.base ?? meta[k]?.t ?? 0 };
+    }
+    queue = { ...queue, ...queued };
+  }
   cache = next;
   meta = { ...meta, ...changedMeta };
   writeChain = writeChain
     .then(() => persistDiff(prev, next))
     .then(() => persistMeta(changedMeta))
+    .then(() => persistQueue(queued))
     .catch((error) => console.error("Salvataggio locale non riuscito", error));
   listeners.forEach((listener) => listener(source));
 }
@@ -243,6 +267,42 @@ export function applySyncedState(next: LocalDb, nextMeta: SyncMeta) {
     if (!cur || cur.t !== entry.t || cur.d !== entry.d) changed[k] = entry;
   }
   commit(next, changed, "sync");
+}
+
+/** Modifiche locali in attesa di sincronizzazione (persistono anche dopo il riavvio). */
+export function readSyncQueue(): SyncQueue {
+  return queue;
+}
+
+export function pendingSyncCount(): number {
+  return Object.keys(queue).length;
+}
+
+/** Toglie dalla coda le modifiche caricate (solo se non sono cambiate nel frattempo). */
+export function ackSyncQueue(sent: SyncQueue) {
+  const done = Object.keys(sent).filter((k) => queue[k] && queue[k]?.t === sent[k]?.t);
+  if (!done.length) return;
+  const nextQueue = { ...queue };
+  for (const k of done) delete nextQueue[k];
+  queue = nextQueue;
+  writeChain = writeChain
+    .then(() => dexie?.syncQueue.bulkDelete(done))
+    .catch((error) => console.error("Coda di sincronizzazione non aggiornata", error));
+  listeners.forEach((listener) => listener("sync"));
+}
+
+/** Conserva le versioni scartate durante un conflitto (mai perse). */
+export function archiveConflicts(records: ConflictRecord[]) {
+  if (!records.length) return;
+  writeChain = writeChain
+    .then(() => dexie?.syncConflicts.bulkAdd(records))
+    .then(() => undefined)
+    .catch((error) => console.error("Archivio conflitti non salvato", error));
+}
+
+export async function readConflicts(): Promise<ConflictRecord[]> {
+  await initDb();
+  return dexie ? dexie.syncConflicts.orderBy("at").reverse().toArray() : [];
 }
 
 /** Attende che tutte le scritture in corso siano su disco. */
@@ -273,6 +333,7 @@ export function mutateDb(updater: (db: LocalDb) => LocalDb | void): LocalDb {
 export function __resetStoreForTests(db: LocalDb | null = emptyDb()) {
   cache = db;
   meta = {};
+  queue = {};
   dexie = null;
   initPromise = null;
   readOnlySnapshot = null;

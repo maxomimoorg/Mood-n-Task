@@ -22,7 +22,9 @@ export default defineConfig({
         outDir: process.env["CF_PAGES"] ? "dist" : "dist/client",
         injectManifest: {
           globPatterns: ["**/*.{js,css,ico,png,svg,webmanifest,woff,woff2}"],
-          globIgnores: ["**/sw.js", "**/workbox-*.js"],
+          // _worker.js/ è il codice server di Cloudflare: non è scaricabile, e un solo file
+          // mancante fa fallire l'installazione del service worker (niente avvio offline).
+          globIgnores: ["**/sw.js", "**/workbox-*.js", "_worker.js/**", "**/_*", "nitro.json"],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         },
       }),

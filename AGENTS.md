@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 ## Architecture rules
+- All mood presentation colors go through `moodColor`, backed by `scaleColor`; battery segment counts are rounded independently. Why: one shared interpolation path prevents decimal colors from diverging between views.
 - User data is local-first in IndexedDB via Dexie (`src/lib/happitune/store.ts`), loaded into an in-memory cache by `initDb()` before reads; writes persist only changed rows in one transaction. Why: no 5 MB localStorage limit, no UI-blocking JSON writes.
 - Pure domain logic (CSV parsing/import, calendar, charts math) lives in `src/lib/happitune/*.ts` without React; components only render. Why: testable with Vitest (`src/test/happitune.test.ts`).
 - CSV parsing must stay RFC 4180 compliant (`parseCsvRecords`); notes may contain newlines. Why: backups must round-trip.

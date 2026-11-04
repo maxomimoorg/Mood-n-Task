@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MOOD_COLORS, moodColor, moodEmoji } from "@/lib/happitune/mood";
+import { moodColor, moodEmoji } from "@/lib/happitune/mood";
 
 const CELLS = [1, 2, 3, 4, 5, 6, 7];
 
@@ -18,8 +18,8 @@ export function MoodBattery({ level, color, size = "md", fillMode = "gradient", 
 
   const fillFor = (cell: number) => {
     if (color) return color;
-    if (fillMode === "mono") return level ? moodColor(level) : "var(--color-muted)";
-    return MOOD_COLORS[cell - 1]!;
+    if (fillMode === "mono") return level !== null ? moodColor(level) : "var(--color-muted)";
+    return moodColor(cell);
   };
 
   return (
@@ -30,7 +30,7 @@ export function MoodBattery({ level, color, size = "md", fillMode = "gradient", 
         }`}
       >
         {CELLS.map((cell) => {
-          const active = level !== null && cell <= level;
+          const active = level !== null && cell <= Math.round(level);
           const content = (
             <span
               className={`block ${height} w-full rounded-[2px] transition-colors duration-200`}
@@ -92,7 +92,7 @@ export function MoodBatteryVertical({
               onTouchStart={() => setPreview(cell)}
               onClick={() => onSelect(cell)}
               className="flex h-12 flex-1 items-center justify-center rounded-[5px] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50"
-              style={{ backgroundColor: active ? MOOD_COLORS[cell - 1]! : "var(--color-muted)" }}
+              style={{ backgroundColor: active ? moodColor(cell) : "var(--color-muted)" }}
             >
               <span className="text-lg leading-none">{isTopActive ? moodEmoji(cell) : ""}</span>
             </button>

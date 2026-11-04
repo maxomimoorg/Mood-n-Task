@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildCsvFromExport, parseCsv, parseCsvRecords } from "@/lib/happitune/csv";
 import { applyCsvImport } from "@/lib/happitune/import";
-import { moodAverage } from "@/lib/happitune/mood";
+import { MOOD_COLORS, moodAverage, moodColor } from "@/lib/happitune/mood";
 import { buildCalendarDays, yearLabel } from "@/lib/happitune/calendar";
 import { buildDayIndex, getRangeData } from "@/lib/happitune/charts";
 import {
@@ -32,6 +32,30 @@ describe("media dell'umore", () => {
   it("è null senza misurazioni", () => expect(moodAverage([])).toBeNull());
   it("arrotonda al decimo più vicino", () => expect(moodAverage([3, 4])).toBe(3.5));
   it("gestisce i valori estremi", () => expect(moodAverage([1, 7, 7])).toBe(5));
+});
+
+describe("colori continui dell'umore", () => {
+  it("mantiene tutti i colori dei livelli interi da 1 a 7", () => {
+    MOOD_COLORS.forEach((color, index) => {
+      expect(moodColor(index + 1)).toBe(color);
+    });
+  });
+
+  it("interpola 3.5 al punto medio RGB tra 3 e 4", () => {
+    expect(moodColor(3.5)).toBe("#ffcb00");
+  });
+
+  it("interpola anche decimali diversi dal punto medio", () => {
+    expect(moodColor(4.2)).toBe("#f4ee00");
+  });
+
+  it("limita i valori inferiori a 1 al primo colore", () => {
+    expect(moodColor(-2)).toBe(MOOD_COLORS[0]);
+  });
+
+  it("limita i valori superiori a 7 all'ultimo colore", () => {
+    expect(moodColor(8.5)).toBe(MOOD_COLORS[6]);
+  });
 });
 
 describe("parser CSV (RFC 4180)", () => {

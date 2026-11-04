@@ -229,7 +229,7 @@ export function ChartsPage() {
             Umore medio{" "}
             {mode === "week" ? "della settimana" : mode === "month" ? "del mese" : "dell'anno"}:{" "}
             {visible.moodAvg ? (
-              <span style={{ color: scaleColor((visible.moodAvg - 1) / 6) }}>
+              <span style={{ color: moodColor(visible.moodAvg) }}>
                 {visible.moodAvg.toFixed(1)}/7 {moodEmoji(visible.moodAvg)}
               </span>
             ) : (
@@ -307,7 +307,7 @@ function WeekTooltip({
       <p className="pt-1 text-foreground">
         Umore medio:{" "}
         {row.mood ? (
-          <span style={{ color: scaleColor((row.mood - 1) / 6) }}>
+          <span style={{ color: moodColor(row.mood) }}>
             {row.mood.toFixed(1)}/7 {moodEmoji(row.mood)}
           </span>
         ) : (
@@ -348,7 +348,7 @@ function YearTooltip({
       <p className="text-foreground">
         Umore medio:{" "}
         {row.mood ? (
-          <span style={{ color: scaleColor((row.mood - 1) / 6) }}>
+          <span style={{ color: moodColor(row.mood) }}>
             {row.mood.toFixed(1)}/7 {moodEmoji(row.mood)}
           </span>
         ) : (

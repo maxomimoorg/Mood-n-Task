@@ -14,8 +14,8 @@ export const MOOD_COLORS = [
 export const MAX_MOOD_ENTRIES_PER_DAY = 7;
 
 export function moodColor(level: number): string {
-  const clamped = Math.min(7, Math.max(1, Math.round(level)));
-  return MOOD_COLORS[clamped - 1]!;
+  const ratio = (Math.min(7, Math.max(1, level)) - 1) / 6;
+  return scaleColor(ratio);
 }
 
 export function moodEmoji(level: number): string {

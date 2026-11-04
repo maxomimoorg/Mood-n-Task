@@ -14,6 +14,8 @@ export const Route = createFileRoute("/v/$token")({
   ssr: false,
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Dati condivisi — Mood & Task" },
       { name: "description", content: "Vista di sola lettura di abitudini e umore condivisi." },
       { property: "og:title", content: "Dati condivisi — Mood & Task" },

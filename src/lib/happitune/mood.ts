@@ -45,11 +45,11 @@ function rgbToHex(r: number, g: number, b: number): string {
   return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** Media aritmetica arrotondata per eccesso a partire da .5 (6,4 -> 6; 6,5 -> 7). */
+/** Media aritmetica arrotondata al decimo più vicino (3,4 -> 3,5). */
 export function moodAverage(levels: number[]): number | null {
   if (levels.length === 0) return null;
   const sum = levels.reduce((total, value) => total + value, 0);
-  return Math.round(sum / levels.length + Number.EPSILON);
+  return Math.round((sum / levels.length) * 10 + Number.EPSILON) / 10;
 }
 
 export function todayKey(): string {

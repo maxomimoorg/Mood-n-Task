@@ -316,9 +316,9 @@ export function parseCsv(text: string): CsvParseResult {
 }
 
 function parseMoodAverage(value: string): number | null {
-  const match = value.match(/(\d+)\/7/);
-  if (match) return Number(match[1]);
-  const num = Number(value.trim());
+  const match = value.match(/(\d+(?:[.,]\d+)?)\/7/);
+  if (match) return Number((match[1] ?? "").replace(",", "."));
+  const num = Number(value.trim().replace(",", "."));
   if (!Number.isNaN(num) && num >= 1 && num <= 7) return num;
   return null;
 }

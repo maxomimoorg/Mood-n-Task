@@ -30,7 +30,7 @@ function sampleDb(): LocalDb {
 
 describe("media dell'umore", () => {
   it("è null senza misurazioni", () => expect(moodAverage([])).toBeNull());
-  it("arrotonda all'intero più vicino", () => expect(moodAverage([3, 4])).toBe(4));
+  it("arrotonda al decimo più vicino", () => expect(moodAverage([3, 4])).toBe(3.5));
   it("gestisce i valori estremi", () => expect(moodAverage([1, 7, 7])).toBe(5));
 });
 

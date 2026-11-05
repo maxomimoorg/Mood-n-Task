@@ -233,7 +233,7 @@ export function CalendarView() {
                 <span className="block">{parts.bottom.slice(0, 3)}</span>
               </span>
               <span
-                className="grid min-w-0 flex-1 items-center mx-1 sm:mx-1.5"
+                className="grid min-w-0 flex-1 items-center mx-3 sm:mx-4"
                 style={{
                   gridTemplateColumns: `repeat(${Math.max(slots.length, 1)}, minmax(0, 1fr))`,
                 }}

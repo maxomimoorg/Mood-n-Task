@@ -3,7 +3,7 @@
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
 ## 2026-11-05 — Contrasto batterie e limite a nove
-- Corpo neutro delle batterie scurito del 20%; celle vuote schiarite del 10%, senza cambiare i colori delle misurazioni e dei contorni estremi.
+- Corpo neutro delle batterie più scuro; celle vuote schiarite del 10%, senza cambiare i colori delle misurazioni e dei contorni estremi.
 - Limite delle nuove registrazioni giornaliere ridotto da 10 a 9, con blocco dello slider e controllo anche al salvataggio.
 - Le misurazioni storiche già presenti restano visibili e cancellabili, incluse eventuali decime registrazioni.
 

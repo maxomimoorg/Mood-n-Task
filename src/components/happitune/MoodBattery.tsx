@@ -15,24 +15,27 @@ type Props = {
 export function MoodBattery({ level, size = "md" }: Props) {
   const lit = batteryCells(level);
   const color = level !== null ? moodColor(level) : undefined;
+  const outline = level === 0 || level === 100 ? color : undefined;
   const rounded = level !== null ? Math.round(level) : null;
   const height = size === "sm" ? "h-2.5" : "h-5";
 
   return (
     <div className="flex items-center gap-[2px]" aria-label={level !== null ? `Umore ${rounded}%` : "Nessuna misurazione"}>
       <div
-        className={`flex flex-1 items-center gap-[2px] ${size === "sm" ? "w-16 rounded-md p-[3px]" : "w-full rounded-xl p-1"} bg-muted/40`}
+        className={`flex flex-1 items-center gap-[2px] ${size === "sm" ? "w-16 rounded-md p-[3px]" : "w-full rounded-xl p-1"} bg-battery-outline`}
+        style={{ backgroundColor: outline }}
       >
         {CELLS.map((cell) => (
           <span
             key={cell}
             className={`block ${height} flex-1 rounded-full transition-colors duration-200`}
-            style={{ backgroundColor: cell <= lit && color ? color : "var(--color-muted)" }}
+            style={{ backgroundColor: cell <= lit && color ? color : "var(--color-background)" }}
           />
         ))}
       </div>
       <span
-        className={`${size === "sm" ? "h-2 w-[3px]" : "h-3 w-1"} rounded-r-full bg-muted/40`}
+        className={`${size === "sm" ? "h-2 w-[3px]" : "h-3 w-1"} rounded-r-full bg-battery-outline`}
+        style={{ backgroundColor: outline }}
         aria-hidden
       />
     </div>

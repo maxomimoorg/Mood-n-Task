@@ -1,4 +1,6 @@
 # Tasks
+- [x] Remove the mood button caption, leaving only battery and emoji as requested.
+- [x] Refine popup order, extend diary to 999 characters, restore extreme battery outlines and improve contrast; verify flows.
 - [x] Centralize continuous mood colors and rounded battery segments.
 - [x] Test integer palette, decimals, clamping, and existing suite.
 - [x] Verify decimal mood in charts and calendar.

@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useAutosaveNote } from "@/hooks/use-autosave-note";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { MoodBadge, MoodBattery } from "./MoodBattery";
 import {
   MAX_MOOD_ENTRIES_PER_DAY,
@@ -12,6 +13,8 @@ import {
 } from "@/lib/happitune/mood";
 import type { MoodEntry } from "@/lib/happitune/data";
 import { Lock, NotebookPen, X } from "lucide-react";
+
+const DIARY_MAX_LENGTH = 999;
 
 export function MoodModule({
   moods,
@@ -39,22 +42,26 @@ export function MoodModule({
 
   return (
     <section className="grid grid-cols-5 gap-3 md:gap-4">
-      <button
+      <Button
+        variant="ghost"
         type="button"
+        aria-label="Misurazioni dell'umore"
         onClick={() => setMoodOpen(true)}
-        className="flex min-w-0 items-center gap-2 col-span-2 rounded-2xl bg-card px-3 py-2 text-left transition-colors hover:bg-muted md:gap-4 md:px-5 md:py-4"
+        className="col-span-2 flex h-auto min-w-0 items-center whitespace-normal rounded-2xl bg-card px-3 py-2 text-left font-normal hover:bg-muted md:px-5 md:py-4"
       >
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <MoodBattery level={average} />
-          <p className="text-xs italic text-muted-foreground md:text-base">livello medio umore di oggi</p>
+        <div className="flex w-full min-w-0 items-center gap-2 md:gap-4">
+          <div className="min-w-0 flex-1">
+            <MoodBattery level={average} />
+          </div>
+          <MoodBadge level={average} />
         </div>
-        <MoodBadge level={average} />
-      </button>
+      </Button>
 
-      <button
+      <Button
+        variant="ghost"
         type="button"
         onClick={() => setNoteOpen(true)}
-        className="flex min-w-0 items-center gap-2 col-span-3 rounded-2xl bg-card px-3 py-2 text-left transition-colors hover:bg-muted md:gap-4 md:px-5 md:py-4"
+        className="flex h-auto min-w-0 items-center gap-2 col-span-3 whitespace-normal rounded-2xl bg-card px-3 py-2 text-left font-normal hover:bg-muted md:gap-4 md:px-5 md:py-4"
       >
         <p
           className={`line-clamp-3 min-w-0 flex-1 whitespace-pre-line break-words text-xs md:text-base ${
@@ -63,8 +70,8 @@ export function MoodModule({
         >
           {preview || "Scrivi com'è andata la giornata…"}
         </p>
-        <NotebookPen className="h-6 w-6 shrink-0 text-muted-foreground md:h-8 md:w-8" />
-      </button>
+        <NotebookPen className="size-6 shrink-0 text-muted-foreground md:size-8" />
+      </Button>
 
       <Dialog
         open={noteOpen}
@@ -82,12 +89,14 @@ export function MoodModule({
               value={draft}
               rows={8}
               readOnly={readOnly}
+              maxLength={DIARY_MAX_LENGTH}
+              aria-label="Diario di oggi"
               placeholder="Come è andata la giornata..."
-              onChange={(event) => setDraft(event.target.value.slice(0, 300))}
+              onChange={(event) => setDraft(event.target.value.slice(0, DIARY_MAX_LENGTH))}
               onBlur={saveNote}
               className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
-            <p className="text-right text-xs text-muted-foreground">{draft.length}/300</p>
+            <p className="text-right text-xs text-muted-foreground">{draft.length}/{DIARY_MAX_LENGTH}</p>
           </div>
         </DialogContent>
       </Dialog>
@@ -97,18 +106,8 @@ export function MoodModule({
           <DialogHeader>
             <DialogTitle className="sr-only">Misurazioni dell'umore</DialogTitle>
           </DialogHeader>
-          <div className="flex items-stretch justify-center gap-6 pt-2">
-            <div className="flex flex-col items-center gap-2">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">Come sto adesso</p>
-              <MoodSlider
-                average={average}
-                locked={full}
-                disabled={readOnly || full}
-                onRecord={onAdd}
-              />
-            </div>
-            <div className="flex w-36 flex-col gap-2">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">Misurazioni del giorno</p>
+          <div className="grid grid-cols-2 items-stretch gap-4 pt-6">
+            <div className="flex min-w-0 flex-col gap-6">
               <ul className="flex flex-1 flex-col-reverse justify-start gap-1.5">
                 {moods.slice(0, MAX_MOOD_ENTRIES_PER_DAY).map((mood, index) => (
                   <li
@@ -123,14 +122,16 @@ export function MoodModule({
                       {Math.round(mood.level)}% {moodEmoji(mood.level)}
                     </span>
                     {readOnly ? null : (
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         type="button"
                         aria-label={`Rimuovi misurazione N${index + 1}`}
                         onClick={() => onRemove(mood.id)}
-                        className="ml-1 rounded-full opacity-80 hover:opacity-100"
+                        className="ml-1 size-5 rounded-full text-inherit opacity-80 hover:bg-transparent hover:text-inherit hover:opacity-100"
                       >
                         <X className="h-4 w-4" />
-                      </button>
+                      </Button>
                     )}
                   </li>
                 ))}
@@ -138,6 +139,16 @@ export function MoodModule({
                   <li className="text-xs italic text-muted-foreground">Nessuna misurazione</li>
                 ) : null}
               </ul>
+              <p className="text-center text-xs uppercase tracking-wide text-muted-foreground">Mood di oggi</p>
+            </div>
+            <div className="flex min-w-0 flex-col items-center gap-6">
+              <MoodSlider
+                average={average}
+                locked={full}
+                disabled={readOnly || full}
+                onRecord={onAdd}
+              />
+              <p className="text-center text-xs uppercase tracking-wide text-muted-foreground">Come sto adesso</p>
             </div>
           </div>
         </DialogContent>
@@ -165,7 +176,9 @@ function MoodSlider({
   const [drag, setDrag] = useState<number | null>(null);
 
   const valueAt = (clientY: number) => {
-    const rect = trackRef.current!.getBoundingClientRect();
+    const track = trackRef.current;
+    if (!track) return 50;
+    const rect = track.getBoundingClientRect();
     return snapMood((1 - (clientY - rect.top) / rect.height) * 100);
   };
 

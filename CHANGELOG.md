@@ -2,6 +2,12 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
+## 2026-11-05 — Rifiniture diario e batterie
+- Pulsante umore con soltanto batteria ed emoji: etichetta rimossa su richiesta, per una visualizzazione più compatta su smartphone.
+- Popup: misurazioni a sinistra e slider a destra; intestazioni sotto gli elementi, «MOOD DI OGGI» e «COME STO ADESSO». Percentuale mantenuta a sinistra del cursore.
+- Diario esteso da 300 a 999 caratteri, con contatore aggiornato.
+- Batterie con contorni neutri più chiari e celle spente uguali allo sfondo dell'app; ripristinati contorno e terminale colorati a 0% e 100% tramite la scala continua.
+
 ## 2026-11-05 — Correzioni UI umore
 - Tolti bordi dai pulsanti e contorno colorato della batteria; tolto cerchio tratteggiato attorno alle emoji.
 - Slider vuoto senza riempimento (non-valore), percentuale a sinistra, pillole senza "NX", testo a contrasto automatico.

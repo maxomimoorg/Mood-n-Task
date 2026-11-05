@@ -82,7 +82,7 @@
   --destructive: oklch(0.62 0.24 25);
   --destructive-foreground: oklch(0.99 0 0);
   --border: oklch(1 0 0 / 12%);
-  --battery-outline: color-mix(in srgb, oklch(0.42 0.005 285) 80%, oklch(0 0 0));
+  --battery-outline: color-mix(in srgb, oklch(0.42 0.005 285) 50%, oklch(0 0 0));
   --battery-empty: color-mix(in srgb, var(--background) 90%, oklch(1 0 0));
   --input: oklch(1 0 0 / 16%);
   --ring: oklch(0.62 0.24 300);
@@ -119,7 +119,7 @@
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.984 0.003 247.858);
   --border: oklch(1 0 0 / 10%);
-  --battery-outline: color-mix(in srgb, oklch(0.48 0.005 285) 80%, oklch(0 0 0));
+  --battery-outline: color-mix(in srgb, oklch(0.48 0.005 285) 50%, oklch(0 0 0));
   --battery-empty: color-mix(in srgb, var(--background) 90%, oklch(1 0 0));
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.551 0.027 264.364);

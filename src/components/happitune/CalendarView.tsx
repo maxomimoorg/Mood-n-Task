@@ -100,10 +100,10 @@ export function CalendarView() {
     const count = Math.max(slots.length, 1);
     const byCount = slots.length > 10 ? 14 : slots.length > 7 ? 16 : 18;
     if (listWidth === 0) return byCount;
-    // 56 data + 56 batteria + 24 emoji umore + gap ≈ 150px riservati.
-    const available = Math.max(listWidth - 150, 40);
-    return Math.max(10, Math.min(byCount, Math.floor(available / count) - 2));
-  }, [slots.length, listWidth]);
+    return byCount;
+  }, [slots.length]);
+  // Larghezza di una colonna della griglia: 48 data + 32 margini + 48 batteria + 28 emoji + gap + padding ≈ 190px.
+  const cellWidth = listWidth === 0 ? Infinity : Math.max(listWidth - 190, 40) / Math.max(slots.length, 1);
 
   // Giorni completi: si generano anche quelli mancanti tra oggi e il più vecchio registrato.
   const days = useMemo(() => buildCalendarDays(history, today), [history, today]);
@@ -216,33 +216,35 @@ export function CalendarView() {
           const isToday = entry.day === today;
           const parts = formatCalendarDateParts(entry.day);
           const doneIds = new Set(entry.activityIds);
-          const rowClass = `flex items-center gap-2 overflow-hidden rounded-xl border bg-card px-3 py-2 transition-colors hover:border-primary ${
+          // Riduzione di un punto solo se le attività svolte oggi rischiano di sbordare.
+          const crowded = doneIds.size > 1 && (dotSize + 2) * 1.3 > cellWidth;
+          const rowSize = crowded ? dotSize - 1 : dotSize;
+          const rowClass = `flex items-center gap-2 rounded-xl border bg-card px-3 py-2 transition-colors hover:border-primary ${
             isToday ? "border-primary" : "border-border"
           }`;
           const body = (
             <>
               <span
-                className={`w-14 shrink-0 text-[11px] leading-tight ${
+                className={`w-12 shrink-0 text-[11px] leading-tight ${
                   isToday ? "font-semibold italic text-foreground" : "italic text-muted-foreground"
                 }`}
               >
                 <span className="block">{parts.top}</span>
-                <span className="block">{parts.bottom}</span>
+                <span className="block">{parts.bottom.slice(0, 3)}</span>
               </span>
               <span
-                className="grid min-w-0 flex-1 items-center overflow-hidden"
+                className="grid min-w-0 flex-1 items-center mx-3 sm:mx-4"
                 style={{
-                  gridTemplateColumns: `repeat(${Math.max(slots.length, 1)}, max-content)`,
-                  justifyContent: "space-between",
+                  gridTemplateColumns: `repeat(${Math.max(slots.length, 1)}, minmax(0, 1fr))`,
                 }}
               >
                 {slots.map((activity) => (
                   <span key={activity.id} className="flex min-w-0 items-center justify-center">
                     {showEmoji ? (
                       <span
-                        className="leading-none"
                         style={{
-                          fontSize: dotSize + 2,
+                          fontSize: rowSize + 2,
+                          lineHeight: 1.3,
                           opacity: doneIds.has(activity.id) ? 1 : 0,
                         }}
                       >
@@ -252,8 +254,8 @@ export function CalendarView() {
                       <span
                         className="rounded-full"
                         style={{
-                          width: dotSize,
-                          height: dotSize,
+                          width: rowSize,
+                          height: rowSize,
                           backgroundColor: doneIds.has(activity.id)
                             ? (colorOf.get(activity.id) ?? "#ffffff")
                             : "transparent",
@@ -263,7 +265,7 @@ export function CalendarView() {
                   </span>
                 ))}
               </span>
-              <span className="w-14 shrink-0">
+              <span className="w-12 shrink-0">
                 <MoodBattery level={average} size="sm" />
               </span>
               <MoodBadge level={average} size="sm" />

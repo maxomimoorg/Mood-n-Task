@@ -2,8 +2,18 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
+## 2026-11-05 — Calendario più compatto
+- Mese abbreviato a 3 lettere nell'intestazione dei giorni (es. «Nov»).
+- Mini-batteria del calendario accorciata del 30%.
+- Griglia delle attività allineata a colonne uguali; solo se le attività svolte quel giorno rischiano di sbordare le emoji si riducono di un punto.
+
+## 2026-11-05 — Calendario: emoji complete e più respiro
+- Le emoji delle attività non vengono più tagliate: niente più ritaglio della riga, rendering verticale completo e centrato.
+- Più margine tra l'intestazione del giorno, la serie di segni e la batteria dell'umore.
+- La dimensione delle emoji si calcola sullo spazio reale, con più spazio riservato a data, batteria ed emoji dell'umore.
+
 ## 2026-11-05 — Contrasto batterie e limite a nove
-- Corpo neutro delle batterie più scuro; celle vuote schiarite del 10%, senza cambiare i colori delle misurazioni e dei contorni estremi.
+- Corpo neutro delle batterie scurito del 20%; celle vuote schiarite del 10%, senza cambiare i colori delle misurazioni e dei contorni estremi.
 - Limite delle nuove registrazioni giornaliere ridotto da 10 a 9, con blocco dello slider e controllo anche al salvataggio.
 - Le misurazioni storiche già presenti restano visibili e cancellabili, incluse eventuali decime registrazioni.
 

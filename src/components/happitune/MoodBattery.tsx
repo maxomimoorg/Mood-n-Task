@@ -22,7 +22,7 @@ export function MoodBattery({ level, size = "md" }: Props) {
   return (
     <div className="flex items-center gap-[2px]" aria-label={level !== null ? `Umore ${rounded}%` : "Nessuna misurazione"}>
       <div
-        className={`flex flex-1 items-center gap-[2px] ${size === "sm" ? "w-16 rounded-md p-[3px]" : "w-full rounded-xl p-1"} bg-battery-outline`}
+        className={`flex flex-1 items-center gap-[2px] ${size === "sm" ? "w-11 rounded-md p-[3px]" : "w-full rounded-xl p-1"} bg-battery-outline`}
         style={{ backgroundColor: outline }}
       >
         {CELLS.map((cell) => (

@@ -1,0 +1,28 @@
+# Registro delle modifiche
+
+Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
+
+## 2026-11-05 — Correzioni UI umore
+- Tolti bordi dai pulsanti e contorno colorato della batteria; tolto cerchio tratteggiato attorno alle emoji.
+- Slider vuoto senza riempimento (non-valore), percentuale a sinistra, pillole senza "NX", testo a contrasto automatico.
+- Batteria più morbida a celle a pillola; pulsante umore 2/5 e diario 3/5.
+
+## 2026-11-05 — Umore in percentuale (0–100%)
+
+- **Nuova scala**: l'umore si misura in percentuale (0–100%) invece che con 7 livelli.
+- **10 emoji** a scaglioni del 10%: 💀 😭 ☹️ 😞 😐 🙂 😊 😄 🥰 😍 (😍 copre 90, 95 e 100%).
+- **Colori continui** con punti fissi: 0% prugna `#4a0e24`, 10% rosso, 30% arancione, 50% giallo, 80% verde, 100% turchese. Anche le percentuali delle attività usano questa scala.
+- **Pagina del giorno**: due pulsanti affiancati — umore (batteria a 5 tacche + badge tratteggiato con emoji) e diario (anteprima delle note + quaderno).
+- **Popup "Diario di oggi"** dedicato solo alle note.
+- **Popup misurazioni**: grande batteria verticale con cursore a scatti del 5%; la misurazione si registra al rilascio del dito/mouse. A riposo il cursore sta sulla media del giorno (o al 50% grigio con "-" se vuoto); con 10 misurazioni compare il lucchetto e il cursore si blocca.
+- **Pila N1–N10**: fino a 10 misurazioni al giorno, colorate al valore esatto, ognuna con la X per eliminarla.
+- **Batteria a 5 tacche** (20% ciascuna) nella pagina del giorno e nel calendario: a 0% tacche spente e contorno prugna, a 100% tutte accese e contorno turchese.
+- **Grafici**: le barre dell'umore scendono sotto lo zero su un asse dedicato 0–100% (etichette positive), le attività restano sopra. Medie intere arrotondate (67,5% → 68%).
+- **Migrazione dati una tantum**: all'avvio i vecchi livelli 1–7 diventano percentuali con `round((livello − 1) / 6 × 100)` (1→0%, 4→50%, 7→100%); il dispositivo lo ricorda e non la ripete. Le righe convertite vengono sincronizzate agli altri dispositivi.
+- **Backup CSV**: l'export scrive la media come `😊 68%`; l'import accetta sia i nuovi file sia i vecchi con `X/7` (convertiti automaticamente).
+- Limite noto: un dispositivo non ancora aggiornato mostra in modo errato i valori nuovi ricevuti con la sincronizzazione finché non viene aggiornato.
+
+## Prima del 2026-11-05
+
+- Media dell'umore con un decimale e colori interpolati in modo continuo.
+- Nuovo logo dell'app (icone e favicon rigenerate).

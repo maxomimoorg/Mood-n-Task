@@ -147,7 +147,7 @@ export function ChartsPage() {
 
       <div className="h-72 rounded-xl border border-border bg-card p-3 sm:h-80">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={visible.rows} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
+          <BarChart data={visible.rows} margin={{ top: 8, right: 0, bottom: 0, left: -20 }}>
             <CartesianGrid stroke="var(--color-border)" vertical={false} strokeDasharray="3 3" />
             <XAxis
               dataKey="label"
@@ -165,8 +165,21 @@ export function ChartsPage() {
               axisLine={false}
               tickLine={false}
               allowDecimals={mode === "year"}
-              domain={[showMood ? -7 : 0, topMax]}
-              tickFormatter={(value: number) => `${Math.abs(value)}`}
+              domain={[showMood ? -topMax : 0, topMax]}
+              tickFormatter={(value: number) => (value < 0 ? "" : `${value}`)}
+            />
+            {/* Asse dell'umore: sotto lo zero fino a -100, etichette positive (100%). */}
+            <YAxis
+              yAxisId="mood"
+              orientation="right"
+              hide={!showMood}
+              domain={[-100, 100]}
+              ticks={[-100, -50, 0]}
+              tick={{ fill: "var(--color-muted-foreground)", fontSize: 11 }}
+              axisLine={false}
+              tickLine={false}
+              width={36}
+              tickFormatter={(value: number) => (value < 0 ? `${Math.abs(value)}%` : "")}
             />
             {mode === "year" ? (
               <Tooltip content={<YearTooltip visibleCount={visibleCount} />} />
@@ -203,14 +216,14 @@ export function ChartsPage() {
               <Bar
                 dataKey="moodBar"
                 name="Umore"
-                yAxisId="left"
+                yAxisId="mood"
                 xAxisId="mood"
                 isAnimationActive={false}
                 radius={[0, 0, 4, 4]}
                 maxBarSize={mode === "year" ? 20 : mode === "month" ? 12 : 40}
               >
                 {visible.rows.map((row, i) => (
-                  <Cell key={i} fill={row.mood ? moodColor(row.mood) : "transparent"} />
+                  <Cell key={i} fill={row.mood !== null ? moodColor(row.mood) : "transparent"} />
                 ))}
               </Bar>
             ) : null}
@@ -228,9 +241,9 @@ export function ChartsPage() {
           <p className="text-foreground">
             Umore medio{" "}
             {mode === "week" ? "della settimana" : mode === "month" ? "del mese" : "dell'anno"}:{" "}
-            {visible.moodAvg ? (
+            {visible.moodAvg !== null ? (
               <span style={{ color: moodColor(visible.moodAvg) }}>
-                {visible.moodAvg.toFixed(1)}/7 {moodEmoji(visible.moodAvg)}
+                {visible.moodAvg}% {moodEmoji(visible.moodAvg)}
               </span>
             ) : (
               "—"
@@ -306,9 +319,9 @@ function WeekTooltip({
       </ul>
       <p className="pt-1 text-foreground">
         Umore medio:{" "}
-        {row.mood ? (
+        {row.mood !== null ? (
           <span style={{ color: moodColor(row.mood) }}>
-            {row.mood.toFixed(1)}/7 {moodEmoji(row.mood)}
+            {row.mood}% {moodEmoji(row.mood)}
           </span>
         ) : (
           "—"
@@ -347,9 +360,9 @@ function YearTooltip({
       </p>
       <p className="text-foreground">
         Umore medio:{" "}
-        {row.mood ? (
+        {row.mood !== null ? (
           <span style={{ color: moodColor(row.mood) }}>
-            {row.mood.toFixed(1)}/7 {moodEmoji(row.mood)}
+            {row.mood}% {moodEmoji(row.mood)}
           </span>
         ) : (
           "—"

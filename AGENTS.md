@@ -10,7 +10,8 @@
 <!-- LOVABLE:END -->
 
 ## Architecture rules
-- All mood presentation colors go through `moodColor`, backed by `scaleColor`; battery segment counts are rounded independently. Why: one shared interpolation path prevents decimal colors from diverging between views.
+- Mood is stored as a 0–100 percentage; all mood colors go through `moodColor`/`scaleColor` (stops in `MOOD_STOPS`), emoji via `moodEmoji`, battery cells via `batteryCells`; old 1–7 levels are converted once per device in `migrateMoodScale` (flag `MOOD_SCALE_KEY`) and on CSV import of `X/7` files. Why: one shared path keeps every view consistent and removes old/new scale ambiguity.
+- Every meaningful change is logged in `CHANGELOG.md` (newest first). Why: the user wants a lasting history of what was done.
 - User data is local-first in IndexedDB via Dexie (`src/lib/happitune/store.ts`), loaded into an in-memory cache by `initDb()` before reads; writes persist only changed rows in one transaction. Why: no 5 MB localStorage limit, no UI-blocking JSON writes.
 - Pure domain logic (CSV parsing/import, calendar, charts math) lives in `src/lib/happitune/*.ts` without React; components only render. Why: testable with Vitest (`src/test/happitune.test.ts`).
 - CSV parsing must stay RFC 4180 compliant (`parseCsvRecords`); notes may contain newlines. Why: backups must round-trip.

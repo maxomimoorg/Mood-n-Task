@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { MAX_MOOD_ENTRIES_PER_DAY } from "./mood";
 import type { CsvParseResult } from "./csv";
 import { applyCsvImport, type ImportMode } from "./import";
 import {
@@ -166,6 +167,7 @@ export async function setActivityNote(day: string, activityId: string, note: str
 export async function addMood(day: string, level: number) {
   assertWritable();
   mutateDb((db) => {
+    if (db.moodEntries.filter((row) => row.day === day).length >= MAX_MOOD_ENTRIES_PER_DAY) return;
     db.moodEntries = [...db.moodEntries, { id: newId(), day, level }];
   });
 }

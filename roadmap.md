@@ -1,4 +1,5 @@
 # Tasks
+- [x] Darken battery body 20%, lighten empty cells 10%, limit new daily measurements to nine and verify.
 - [x] Remove the mood button caption, leaving only battery and emoji as requested.
 - [x] Refine popup order, extend diary to 999 characters, restore extreme battery outlines and improve contrast; verify flows.
 - [x] Centralize continuous mood colors and rounded battery segments.

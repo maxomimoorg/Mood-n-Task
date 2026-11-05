@@ -25,7 +25,7 @@ import {
   STORAGE_KEY,
   type LocalDb,
 } from "@/lib/happitune/store";
-import { setActivityDone, setActivityNote, createActivity } from "@/lib/happitune/data";
+import { setActivityDone, setActivityNote, createActivity, addMood, removeMood } from "@/lib/happitune/data";
 
 const opts = { palette: ["#111111", "#222222"], maxMoodsPerDay: 7 };
 
@@ -74,7 +74,7 @@ describe("emoji, slider e batteria", () => {
   it("converte i vecchi livelli 1–7", () => {
     expect([1, 4, 5, 7].map(legacyLevelToPercent)).toEqual([0, 50, 67, 100]);
   });
-  it("accetta al massimo 10 misurazioni al giorno", () => expect(MAX_MOOD_ENTRIES_PER_DAY).toBe(10));
+  it("accetta al massimo 9 misurazioni al giorno", () => expect(MAX_MOOD_ENTRIES_PER_DAY).toBe(9));
 });
 
 describe("backup CSV con la vecchia scala /7", () => {
@@ -154,6 +154,21 @@ describe("archivio locale (IndexedDB)", () => {
     indexedDB.deleteDatabase("MoodTaskDb");
     window.localStorage.clear();
     __resetStoreForTests(null);
+  });
+
+  it("blocca la decima registrazione e consente una nuova dopo la cancellazione", async () => {
+    await initDb();
+    for (let i = 0; i < 10; i++) await addMood("2026-11-05", 50);
+    expect(readDb().moodEntries).toHaveLength(9);
+    const first = readDb().moodEntries[0];
+    if (!first) throw new Error("Registrazione mancante");
+    await removeMood(first.id);
+    await addMood("2026-11-05", 80);
+    expect(readDb().moodEntries).toHaveLength(9);
+    expect(readDb().moodEntries.at(-1)?.level).toBe(80);
+    await addMood("2026-11-06", 60);
+    expect(readDb().moodEntries.filter((row) => row.day === "2026-11-06")).toHaveLength(1);
+    await flushWrites();
   });
 
   it("migra i vecchi dati da localStorage", async () => {

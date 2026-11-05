@@ -2,6 +2,11 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
+## 2026-11-05 — Contrasto batterie e limite a nove
+- Corpo neutro delle batterie scurito del 20%; celle vuote schiarite del 10%, senza cambiare i colori delle misurazioni e dei contorni estremi.
+- Limite delle nuove registrazioni giornaliere ridotto da 10 a 9, con blocco dello slider e controllo anche al salvataggio.
+- Le misurazioni storiche già presenti restano visibili e cancellabili, incluse eventuali decime registrazioni.
+
 ## 2026-11-05 — Rifiniture diario e batterie
 - Pulsante umore con soltanto batteria ed emoji: etichetta rimossa su richiesta, per una visualizzazione più compatta su smartphone.
 - Popup: misurazioni a sinistra e slider a destra; intestazioni sotto gli elementi, «MOOD DI OGGI» e «COME STO ADESSO». Percentuale mantenuta a sinistra del cursore.

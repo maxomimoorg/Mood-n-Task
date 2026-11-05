@@ -109,7 +109,7 @@ export function MoodModule({
           <div className="grid grid-cols-2 items-stretch gap-4 pt-6">
             <div className="flex min-w-0 flex-col gap-6">
               <ul className="flex flex-1 flex-col-reverse justify-start gap-1.5">
-                {moods.slice(0, MAX_MOOD_ENTRIES_PER_DAY).map((mood, index) => (
+                {moods.map((mood, index) => (
                   <li
                     key={mood.id}
                     className="flex items-center justify-between rounded-full px-3 py-1 text-sm font-medium"

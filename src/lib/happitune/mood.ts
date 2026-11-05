@@ -11,7 +11,7 @@ export const MOOD_STOPS = [
   { at: 100, color: "#18ffff" }, // turchese
 ] as const;
 
-export const MAX_MOOD_ENTRIES_PER_DAY = 10;
+export const MAX_MOOD_ENTRIES_PER_DAY = 9;
 /** Passo dello slider di misurazione (le medie restano all'1%). */
 export const MOOD_STEP = 5;
 export const BATTERY_CELLS = 5;

@@ -29,7 +29,7 @@ export function MoodBattery({ level, size = "md" }: Props) {
           <span
             key={cell}
             className={`block ${height} flex-1 rounded-full transition-colors duration-200`}
-            style={{ backgroundColor: cell <= lit && color ? color : "var(--color-background)" }}
+            style={{ backgroundColor: cell <= lit && color ? color : "var(--color-battery-empty)" }}
           />
         ))}
       </div>

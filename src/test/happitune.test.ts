@@ -2,7 +2,17 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildCsvFromExport, parseCsv, parseCsvRecords } from "@/lib/happitune/csv";
 import { applyCsvImport } from "@/lib/happitune/import";
-import { MOOD_COLORS, moodAverage, moodColor } from "@/lib/happitune/mood";
+import {
+  MAX_MOOD_ENTRIES_PER_DAY,
+  MOOD_EMOJIS,
+  MOOD_STOPS,
+  batteryCells,
+  legacyLevelToPercent,
+  moodAverage,
+  moodColor,
+  moodEmoji,
+  snapMood,
+} from "@/lib/happitune/mood";
 import { buildCalendarDays, yearLabel } from "@/lib/happitune/calendar";
 import { buildDayIndex, getRangeData } from "@/lib/happitune/charts";
 import {
@@ -28,33 +38,51 @@ function sampleDb(): LocalDb {
   };
 }
 
-describe("media dell'umore", () => {
+describe("media dell'umore (percentuale)", () => {
   it("è null senza misurazioni", () => expect(moodAverage([])).toBeNull());
-  it("arrotonda al decimo più vicino", () => expect(moodAverage([3, 4])).toBe(3.5));
-  it("gestisce i valori estremi", () => expect(moodAverage([1, 7, 7])).toBe(5));
+  it("arrotonda per eccesso dopo il mezzo punto", () => expect(moodAverage([67, 68])).toBe(68));
+  it("arrotonda per difetto sotto il mezzo punto", () => expect(moodAverage([10, 10, 11])).toBe(10));
+  it("una media di 0% resta 0 (non vuota)", () => expect(moodAverage([0, 0])).toBe(0));
 });
 
 describe("colori continui dell'umore", () => {
-  it("mantiene tutti i colori dei livelli interi da 1 a 7", () => {
-    MOOD_COLORS.forEach((color, index) => {
-      expect(moodColor(index + 1)).toBe(color);
-    });
+  it("rispetta i punti della scala 0/10/30/50/80/100%", () => {
+    MOOD_STOPS.forEach(({ at, color }) => expect(moodColor(at)).toBe(color));
   });
-
-  it("interpola 3.5 al punto medio RGB tra 3 e 4", () => {
-    expect(moodColor(3.5)).toBe("#ffcb00");
+  it("interpola tra rosso (10%) e arancione (30%) al 20%", () => {
+    expect(moodColor(20)).toBe("#ff4222");
   });
-
-  it("interpola anche decimali diversi dal punto medio", () => {
-    expect(moodColor(4.2)).toBe("#f4ee00");
+  it("limita i valori fuori scala", () => {
+    expect(moodColor(-5)).toBe("#4a0e24");
+    expect(moodColor(140)).toBe("#18ffff");
   });
+});
 
-  it("limita i valori inferiori a 1 al primo colore", () => {
-    expect(moodColor(-2)).toBe(MOOD_COLORS[0]);
+describe("emoji, slider e batteria", () => {
+  it("assegna un'emoji ogni 10%, con 😍 su 90, 95 e 100", () => {
+    expect([0, 5, 10, 15, 45, 50, 85].map(moodEmoji)).toEqual(["💀", "💀", "😭", "😭", "😐", "🙂", "🥰"]);
+    expect([90, 95, 100].map(moodEmoji)).toEqual(["😍", "😍", "😍"]);
+    expect(MOOD_EMOJIS).toHaveLength(10);
   });
+  it("lo slider scatta al 5%", () => {
+    expect([0, 2, 3, 47, 98, 120].map(snapMood)).toEqual([0, 0, 5, 45, 100, 100]);
+  });
+  it("batteria a 5 tacche da 20%", () => {
+    expect([0, 1, 20, 21, 40, 41, 80, 81, 99, 100].map(batteryCells)).toEqual([0, 1, 1, 2, 2, 3, 4, 5, 5, 5]);
+    expect(batteryCells(null)).toBe(0);
+  });
+  it("converte i vecchi livelli 1–7", () => {
+    expect([1, 4, 5, 7].map(legacyLevelToPercent)).toEqual([0, 50, 67, 100]);
+  });
+  it("accetta al massimo 10 misurazioni al giorno", () => expect(MAX_MOOD_ENTRIES_PER_DAY).toBe(10));
+});
 
-  it("limita i valori superiori a 7 all'ultimo colore", () => {
-    expect(moodColor(8.5)).toBe(MOOD_COLORS[6]);
+describe("backup CSV con la vecchia scala /7", () => {
+  it("converte media e valori in percentuale", () => {
+    const csv = "Giorno,💗 umore — valore medio,💗 umore — valori,💗 umore — note\n2025-05-01,🙂 4.5/7,4;5,\n";
+    const parsed = parseCsv(csv);
+    expect(parsed.rows[0]!.moodValues).toEqual([50, 67]);
+    expect(parsed.rows[0]!.moodAverage).toBe(58);
   });
 });
 
@@ -159,6 +187,16 @@ describe("archivio locale (IndexedDB)", () => {
     const b = { id: "2" };
     const c = { id: "3" };
     expect(diffRows([a, b], [a, c], (r) => r.id)).toEqual({ put: [c], remove: ["2"] });
+  });
+
+  it("migra una volta sola i vecchi livelli 1–7 in percentuale", async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sampleDb()));
+    await initDb();
+    expect(readDb().moodEntries[0]!.level).toBe(83);
+    await flushWrites();
+    __resetStoreForTests(null);
+    await initDb();
+    expect(readDb().moodEntries[0]!.level).toBe(83);
   });
 
   it("parte vuoto senza dati", async () => {

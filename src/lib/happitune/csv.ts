@@ -1,4 +1,4 @@
-import { dayKey, moodAverage, moodEmoji } from "./mood";
+import { dayKey, legacyLevelToPercent, moodAverage, moodEmoji } from "./mood";
 import type { Activity } from "./data";
 
 export const CSV_METADATA_MARKER = "--- Metadata ---";
@@ -149,7 +149,7 @@ export function buildCsv(
       cells.push(row.noteById.get(activity.id) ?? "");
     }
     const average = moodAverage(row.moods);
-    cells.push(average ? `${moodEmoji(average)} ${average}/7` : "");
+    cells.push(average !== null ? `${moodEmoji(average)} ${average}%` : "");
     cells.push(row.moods.join(";"));
     cells.push(row.moodNote ?? "");
     lines.push(cells.map(escapeCsv).join(","));
@@ -259,15 +259,19 @@ export function parseCsv(text: string): CsvParseResult {
       const note = col.noteIndex >= 0 ? (cells[col.noteIndex] ?? "").trim() : "";
       activities.set(name, { done, note });
     }
+    const averageCell = moodAverageIndex >= 0 ? (cells[moodAverageIndex] ?? "") : "";
+    // Vecchi backup: la media è scritta come "X/7" e i valori sono livelli 1–7.
+    const legacy = /\/\s*7/.test(averageCell);
     const moodValues =
       moodValuesIndex >= 0
         ? (cells[moodValuesIndex] ?? "")
             .split(";")
-            .map((v) => Number(v.trim()))
-            .filter((v) => v >= 1 && v <= 7)
+            .filter((v) => v.trim() !== "")
+            .map((v) => Number(v.trim().replace("%", "").replace(",", ".")))
+            .filter((v) => (legacy ? v >= 1 && v <= 7 : v >= 0 && v <= 100))
+            .map((v) => (legacy ? legacyLevelToPercent(v) : Math.round(v)))
         : [];
-    const moodAverageValue =
-      moodAverageIndex >= 0 ? parseMoodAverage(cells[moodAverageIndex] ?? "") : null;
+    const moodAverageValue = averageCell ? parseMoodAverage(averageCell) : null;
     const moodNote = moodNoteIndex >= 0 ? (cells[moodNoteIndex] ?? "").trim() : "";
     result.rows.push({
       day,
@@ -315,11 +319,13 @@ export function parseCsv(text: string): CsvParseResult {
   return result;
 }
 
+/** Media in percentuale: accetta "68%" e i vecchi "5.5/7" (convertiti). */
 function parseMoodAverage(value: string): number | null {
-  const match = value.match(/(\d+(?:[.,]\d+)?)\/7/);
-  if (match) return Number((match[1] ?? "").replace(",", "."));
-  const num = Number(value.trim().replace(",", "."));
-  if (!Number.isNaN(num) && num >= 1 && num <= 7) return num;
+  const legacy = value.match(/(\d+(?:[.,]\d+)?)\s*\/\s*7/);
+  if (legacy) return legacyLevelToPercent(Number((legacy[1] ?? "").replace(",", ".")));
+  const pct = value.match(/(\d+(?:[.,]\d+)?)\s*%/);
+  const num = Number((pct ? (pct[1] ?? "") : value.trim()).replace(",", "."));
+  if (value.trim() !== "" && !Number.isNaN(num) && num >= 0 && num <= 100) return Math.round(num);
   return null;
 }
 

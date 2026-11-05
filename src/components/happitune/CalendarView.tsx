@@ -8,11 +8,10 @@ import { activitiesQuery, historyQuery } from "@/lib/happitune/data";
 import {
   formatCalendarDateParts,
   moodAverage,
-  moodEmoji,
   todayKey,
   yearOf,
 } from "@/lib/happitune/mood";
-import { MoodBattery } from "./MoodBattery";
+import { MoodBadge, MoodBattery } from "./MoodBattery";
 import { SettingsDialog } from "./SettingsDialog";
 import { NavAction, useSession } from "@/lib/happitune/session";
 
@@ -265,11 +264,9 @@ export function CalendarView() {
                 ))}
               </span>
               <span className="w-14 shrink-0">
-                <MoodBattery level={average} size="sm" fillMode="mono" />
+                <MoodBattery level={average} size="sm" />
               </span>
-              <span className="w-6 shrink-0 text-center text-lg leading-none">
-                {average ? moodEmoji(average) : "·"}
-              </span>
+              <MoodBadge level={average} size="sm" />
             </>
           );
 

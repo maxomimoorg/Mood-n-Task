@@ -10,6 +10,7 @@
 import Dexie, { type Table } from "dexie";
 import { stampChanges, type MetaEntry, type SyncMeta } from "./sync-merge";
 import type { ConflictRecord, QueueEntry, SyncQueue } from "./sync-conflicts";
+import { legacyLevelToPercent } from "./mood";
 
 export type Activity = {
   id: string;
@@ -115,9 +116,43 @@ function readLegacy(): LocalDb | null {
   }
 }
 
+/** Flag del dispositivo: umore già convertito dalla scala 1–7 alla scala 0–100%. */
+export const MOOD_SCALE_KEY = "moodtask.moodScaleVersion";
+
+/**
+ * Migrazione una tantum: i vecchi livelli 1–7 diventano percentuali con
+ * round((livello - 1) / 6 × 100). Le righe convertite vengono segnate come modifiche,
+ * così anche gli altri dispositivi sincronizzati ricevono la nuova scala.
+ */
+function migrateMoodScale() {
+  if (typeof window === "undefined" || !window.localStorage || !cache) return;
+  try {
+    if (window.localStorage.getItem(MOOD_SCALE_KEY) === "2") return;
+  } catch {
+    return;
+  }
+  const needs = cache.moodEntries.some((row) => row.level >= 1 && row.level <= 7);
+  if (needs) {
+    writeDb({
+      ...cache,
+      moodEntries: cache.moodEntries.map((row) =>
+        row.level >= 1 && row.level <= 7
+          ? { ...row, level: legacyLevelToPercent(row.level) }
+          : row,
+      ),
+    });
+  }
+  try {
+    window.localStorage.setItem(MOOD_SCALE_KEY, "2");
+  } catch {
+    /* ignora */
+  }
+}
+
 async function loadFromIndexedDb(): Promise<void> {
   if (!hasIndexedDb()) {
     cache = readLegacy() ?? emptyDb();
+    migrateMoodScale();
     return;
   }
   dexie = new MoodTaskDexie();
@@ -148,6 +183,7 @@ async function loadFromIndexedDb(): Promise<void> {
   } else {
     cache = loaded;
   }
+  migrateMoodScale();
   // Chiede al browser di non cancellare i dati quando manca spazio.
   void navigator.storage?.persist?.().catch(() => {});
 }

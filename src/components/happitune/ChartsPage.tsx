@@ -91,6 +91,14 @@ export function ChartsPage() {
   const donePercent = visible.totalSlots > 0 ? (visible.doneCount / visible.totalSlots) * 100 : 0;
   const topMax = Math.max(1, visibleCount);
   const moodOnly = showMood && visibleCount === 0;
+  const sharedMood = showMood && !moodOnly;
+  const activityTicks =
+    mode === "year" || topMax > 10 ? undefined : Array.from({ length: topMax + 1 }, (_, i) => i);
+  const leftTicks = moodOnly
+    ? [0, 25, 50, 75, 100]
+    : sharedMood && activityTicks
+      ? [-topMax, -topMax / 2, ...activityTicks]
+      : activityTicks;
   const counts = visible.rows.map((r) => r.count ?? 0);
   const minCount = counts.length ? Math.min(...counts) : 0;
   const maxCount = counts.length ? Math.max(...counts) : 0;
@@ -151,7 +159,7 @@ export function ChartsPage() {
 
       <div className="h-72 rounded-xl border border-border bg-card p-3 sm:h-80">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={visible.rows} margin={{ top: 8, right: 0, bottom: 0, left: -20 }}>
+          <BarChart data={visible.rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid stroke="var(--color-border)" vertical={false} strokeDasharray="3 3" />
             <XAxis
               dataKey="label"
@@ -163,29 +171,23 @@ export function ChartsPage() {
             />
 
             <XAxis xAxisId="mood" dataKey="label" hide />
+            {/* Un solo asse a sinistra: interi per le attività sopra lo zero, percentuali
+                dell'umore sotto lo zero (o 0–100% quando l'umore è da solo). */}
             <YAxis
               yAxisId="left"
-              tick={{ fill: "var(--color-muted-foreground)", fontSize: 12 }}
-              axisLine={false}
-              tickLine={false}
-              allowDecimals={mode === "year"}
-              hide={moodOnly}
-              domain={[showMood && !moodOnly ? -topMax : 0, topMax]}
-              tickFormatter={(value: number) => (value < 0 ? "" : `${value}`)}
-            />
-            {/* Asse dell'umore: sotto lo zero fino a -100, etichette positive (100%). */}
-            <YAxis
-              yAxisId="mood"
-              orientation="right"
-              hide={!showMood}
-              domain={moodOnly ? [0, 100] : [-100, 100]}
-              ticks={moodOnly ? [0, 25, 50, 75, 100] : [-100, -50, 0]}
               tick={{ fill: "var(--color-muted-foreground)", fontSize: 11 }}
               axisLine={false}
               tickLine={false}
-              width={36}
+              width={40}
+              allowDecimals={mode === "year"}
+              domain={moodOnly ? [0, 100] : [sharedMood ? -topMax : 0, topMax]}
+              {...(leftTicks ? { ticks: leftTicks } : {})}
               tickFormatter={(value: number) =>
-                moodOnly ? `${value}%` : value < 0 ? `${Math.abs(value)}%` : ""
+                moodOnly
+                  ? `${value}%`
+                  : value < 0
+                    ? `${Math.round((Math.abs(value) / topMax) * 100)}%`
+                    : `${value}`
               }
             />
             {mode === "year" ? (
@@ -224,9 +226,11 @@ export function ChartsPage() {
                 ]}
             {showMood ? (
               <Bar
-                dataKey={moodOnly ? (row: { mood: number | null }) => row.mood : "moodBar"}
+                dataKey={(row: Row) =>
+                  row.mood === null ? null : moodOnly ? row.mood : (-row.mood / 100) * topMax
+                }
                 name="Umore"
-                yAxisId="mood"
+                yAxisId="left"
                 xAxisId="mood"
                 isAnimationActive={false}
                 radius={moodOnly ? [4, 4, 0, 0] : [0, 0, 4, 4]}

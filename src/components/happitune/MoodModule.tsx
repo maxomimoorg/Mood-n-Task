@@ -93,7 +93,11 @@ export function MoodModule({
               aria-label="Diario di oggi"
               placeholder="Come è andata la giornata..."
               onChange={(event) => setDraft(event.target.value.slice(0, DIARY_MAX_LENGTH))}
-              onBlur={saveNote}
+              onFocus={(event) => {
+              const end = event.currentTarget.value.length;
+              event.currentTarget.setSelectionRange(end, end);
+            }}
+            onBlur={saveNote}
               className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
             <p className="text-right text-xs text-muted-foreground">{draft.length}/{DIARY_MAX_LENGTH}</p>

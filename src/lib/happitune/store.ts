@@ -6,6 +6,9 @@
  * - Ogni modifica aggiorna la cache e salva su IndexedDB solo le righe cambiate,
  *   in una transazione (niente file JSON corrotti, niente limite dei 5 MB).
  * - Al primo avvio i vecchi dati in localStorage vengono migrati automaticamente.
+ * - Una lettura fallita NON è un primo avvio: dopo i tentativi l'archivio passa in stato
+ *   "failed" e ogni scrittura (locale o da sincronizzazione) viene rifiutata, così uno stato
+ *   vuoto in memoria non può mai sovrascrivere i dati veri (pattern di QuestionAR `loadState`).
  */
 import Dexie, { type Table } from "dexie";
 import { stampChanges, type MetaEntry, type SyncMeta } from "./sync-merge";
@@ -68,7 +71,82 @@ class MoodTaskDexie extends Dexie {
     this.version(2).stores({ syncMeta: "k" });
     // v3: coda persistente delle modifiche non ancora sincronizzate + archivio conflitti.
     this.version(3).stores({ syncQueue: "k", syncConflicts: "++id, at" });
+    // Un'altra scheda aggiorna lo schema: chiudiamo questa connessione per non bloccarla e
+    // smettiamo di scrivere (la cache di questa scheda potrebbe essere superata).
+    this.on("versionchange", () => {
+      this.close();
+      setStorageStatus("closed");
+      return false;
+    });
   }
+}
+
+/**
+ * Stato dell'archivio locale:
+ * - loading: lettura in corso; ready: letto, scritture attive;
+ * - failed: IndexedDB presente ma illeggibile (dati forse presenti: mai sovrascrivere);
+ * - unavailable: IndexedDB assente (le modifiche andrebbero perse);
+ * - closed: connessione chiusa da un'altra scheda (serve ricaricare).
+ */
+export type StorageStatus = "loading" | "ready" | "failed" | "unavailable" | "closed";
+let storageStatus: StorageStatus = "loading";
+let storageErrorCode: string | null = null;
+const statusListeners = new Set<(status: StorageStatus) => void>();
+
+function setStorageStatus(next: StorageStatus, code: string | null = null) {
+  storageStatus = next;
+  storageErrorCode = code;
+  statusListeners.forEach((listener) => listener(next));
+}
+
+export function getStorageStatus(): StorageStatus {
+  return storageStatus;
+}
+
+/** Codice tecnico (senza dati utente) dell'ultimo errore di apertura, per la diagnostica. */
+export function getStorageErrorCode(): string | null {
+  return storageErrorCode;
+}
+
+export function isStorageWritable(): boolean {
+  return storageStatus === "ready";
+}
+
+export function subscribeStorageStatus(listener: (status: StorageStatus) => void): () => void {
+  statusListeners.add(listener);
+  return () => statusListeners.delete(listener);
+}
+
+export class StorageUnavailableError extends Error {
+  constructor(public status: StorageStatus) {
+    super("Archivio locale non disponibile: modifiche sospese per proteggere i dati.");
+    this.name = "StorageUnavailableError";
+  }
+}
+
+const LOAD_RETRY_DELAYS = [300, 1000];
+/** Apertura bloccata (es. altra scheda con vecchia versione): oltre questo tempo è un errore. */
+export const OPEN_TIMEOUT_MS = 8000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(Object.assign(new Error("indexeddb_timeout"), { name: "TimeoutError" })), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+function errorCode(error: unknown): string {
+  const name = error && typeof error === "object" ? (error as { name?: unknown }).name : undefined;
+  return typeof name === "string" && /^[A-Za-z]{1,48}$/.test(name) ? name : "UnknownError";
 }
 
 /** Snapshot in sola lettura (sessione condivisa): se presente, sostituisce i dati locali. */
@@ -149,21 +227,64 @@ function migrateMoodScale() {
   }
 }
 
+type RawLoad = [
+  Activity[],
+  DayActivityRow[],
+  MoodEntryRow[],
+  DayNoteRow[],
+  (MetaEntry & { k: string })[],
+  (QueueEntry & { k: string })[],
+];
+
+async function readAllOnce(): Promise<{ db: MoodTaskDexie; rows: RawLoad }> {
+  const db = new MoodTaskDexie();
+  try {
+    const rows = await withTimeout(
+      db.transaction(
+        "r",
+        [db.activities, db.dayActivities, db.moodEntries, db.dayNotes, db.syncMeta, db.syncQueue],
+        () =>
+          Promise.all([
+            db.activities.toArray(),
+            db.dayActivities.toArray(),
+            db.moodEntries.toArray(),
+            db.dayNotes.toArray(),
+            db.syncMeta.toArray(),
+            db.syncQueue.toArray(),
+          ]),
+      ),
+      OPEN_TIMEOUT_MS,
+    );
+    return { db, rows: rows as RawLoad };
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
+/** Legge tutto, riprovando i guasti transitori. Rilancia solo se ogni tentativo fallisce. */
+async function readAllWithRetry() {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await readAllOnce();
+    } catch (error) {
+      const wait = LOAD_RETRY_DELAYS[attempt];
+      if (wait === undefined) throw error;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+}
+
 async function loadFromIndexedDb(): Promise<void> {
   if (!hasIndexedDb()) {
+    // Si mostrano i vecchi dati se ci sono, ma senza archivio le modifiche andrebbero perse.
     cache = readLegacy() ?? emptyDb();
-    migrateMoodScale();
+    setStorageStatus("unavailable", "NoIndexedDb");
     return;
   }
-  dexie = new MoodTaskDexie();
-  const [activities, dayActivities, moodEntries, dayNotes, metaRows, queueRows] = await Promise.all([
-    dexie.activities.toArray(),
-    dexie.dayActivities.toArray(),
-    dexie.moodEntries.toArray(),
-    dexie.dayNotes.toArray(),
-    dexie.syncMeta.toArray(),
-    dexie.syncQueue.toArray(),
-  ]);
+  const opened = await readAllWithRetry();
+  dexie = opened.db;
+  const [activities, dayActivities, moodEntries, dayNotes, metaRows, queueRows] = opened.rows;
   queue = {};
   for (const { k, ...entry } of queueRows) queue[k] = entry;
   meta = {};
@@ -183,6 +304,7 @@ async function loadFromIndexedDb(): Promise<void> {
   } else {
     cache = loaded;
   }
+  setStorageStatus("ready");
   migrateMoodScale();
   // Chiede al browser di non cancellare i dati quando manca spazio.
   void navigator.storage?.persist?.().catch(() => {});
@@ -192,9 +314,13 @@ async function loadFromIndexedDb(): Promise<void> {
 export function initDb(): Promise<void> {
   if (cache) return Promise.resolve();
   if (typeof window === "undefined") return Promise.resolve();
-  initPromise ??= loadFromIndexedDb().catch((error) => {
-    console.error("Archivio locale non disponibile", error);
+  initPromise ??= loadFromIndexedDb().catch((error: unknown) => {
+    console.error("Archivio locale non leggibile", errorCode(error));
+    // Mai trattare l'errore come primo avvio: niente Dexie, scritture bloccate.
+    dexie?.close();
+    dexie = null;
     cache = emptyDb();
+    setStorageStatus("failed", errorCode(error));
   });
   return initPromise;
 }
@@ -286,6 +412,7 @@ function commit(next: LocalDb, changedMeta: SyncMeta, source: ChangeSource) {
 
 export function writeDb(next: LocalDb) {
   if (readOnlySnapshot) throw new Error("Sessione di sola lettura: modifiche non consentite.");
+  if (!isStorageWritable()) throw new StorageUnavailableError(storageStatus);
   commit(next, stampChanges(cache ?? emptyDb(), next, Date.now()), "local");
 }
 
@@ -296,7 +423,7 @@ export function readSyncMeta(): SyncMeta {
 
 /** Applica dati uniti con un altro dispositivo, senza segnarli come modifiche locali. */
 export function applySyncedState(next: LocalDb, nextMeta: SyncMeta) {
-  if (readOnlySnapshot) return;
+  if (readOnlySnapshot || !isStorageWritable()) return;
   const changed: SyncMeta = {};
   for (const [k, entry] of Object.entries(nextMeta)) {
     const cur = meta[k];
@@ -317,7 +444,7 @@ export function pendingSyncCount(): number {
 /** Toglie dalla coda le modifiche caricate (solo se non sono cambiate nel frattempo). */
 export function ackSyncQueue(sent: SyncQueue) {
   const done = Object.keys(sent).filter((k) => queue[k] && queue[k]?.t === sent[k]?.t);
-  if (!done.length) return;
+  if (!done.length || !isStorageWritable()) return;
   const nextQueue = { ...queue };
   for (const k of done) delete nextQueue[k];
   queue = nextQueue;
@@ -329,7 +456,7 @@ export function ackSyncQueue(sent: SyncQueue) {
 
 /** Conserva le versioni scartate durante un conflitto (mai perse). */
 export function archiveConflicts(records: ConflictRecord[]) {
-  if (!records.length) return;
+  if (!records.length || !isStorageWritable()) return;
   writeChain = writeChain
     .then(() => dexie?.syncConflicts.bulkAdd(records))
     .then(() => undefined)
@@ -374,6 +501,7 @@ export function __resetStoreForTests(db: LocalDb | null = emptyDb()) {
   initPromise = null;
   readOnlySnapshot = null;
   writeChain = Promise.resolve();
+  setStorageStatus(db ? "ready" : "loading");
 }
 
 export function newId(): string {

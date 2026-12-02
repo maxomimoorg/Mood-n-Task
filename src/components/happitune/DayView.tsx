@@ -1,3 +1,5 @@
+import { DiagnosticsPanel } from "@/components/diagnostics/DiagnosticsPanel";
+import { createTapCounter } from "@/lib/diagnostics/activation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -46,6 +48,8 @@ import {
 
 export function DayView({ day, editing = false }: { day: string; editing?: boolean }) {
   const { readOnly } = useSession();
+  const [diagOpen, setDiagOpen] = useState(false);
+  const tapCounter = useRef(createTapCounter());
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: activities } = useSuspenseQuery(activitiesQuery());
@@ -208,7 +212,7 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
       <header className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight md:text-4xl">Umore e attività</h1>
+            <h1 className="select-none text-2xl font-semibold tracking-tight md:text-4xl" onClick={() => tapCounter.current.tap() && setDiagOpen(true)}>Umore e attività</h1>
             <Popover open={sortOpen} onOpenChange={setSortOpen}>
               <PopoverTrigger asChild>
                 <button
@@ -358,6 +362,7 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
       />
       )}
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} readOnly={readOnly} />
+      <DiagnosticsPanel open={diagOpen} onOpenChange={setDiagOpen} />
     </main>
   );
 }

@@ -160,6 +160,10 @@ export function ActivityRow({
             autoFocus
             placeholder="Nota del giorno…"
             onChange={(event) => setDraft(limitNote(event.target.value))}
+            onFocus={(event) => {
+              const end = event.currentTarget.value.length;
+              event.currentTarget.setSelectionRange(end, end);
+            }}
             onBlur={flushNote}
             className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground md:text-lg"
           />

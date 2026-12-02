@@ -90,6 +90,10 @@ export function ChartsPage() {
 
   const donePercent = visible.totalSlots > 0 ? (visible.doneCount / visible.totalSlots) * 100 : 0;
   const topMax = Math.max(1, visibleCount);
+  const moodOnly = showMood && visibleCount === 0;
+  const counts = visible.rows.map((r) => r.count ?? 0);
+  const minCount = counts.length ? Math.min(...counts) : 0;
+  const maxCount = counts.length ? Math.max(...counts) : 0;
 
   return (
     <div className="space-y-4">
@@ -165,7 +169,8 @@ export function ChartsPage() {
               axisLine={false}
               tickLine={false}
               allowDecimals={mode === "year"}
-              domain={[showMood ? -topMax : 0, topMax]}
+              hide={moodOnly}
+              domain={[showMood && !moodOnly ? -topMax : 0, topMax]}
               tickFormatter={(value: number) => (value < 0 ? "" : `${value}`)}
             />
             {/* Asse dell'umore: sotto lo zero fino a -100, etichette positive (100%). */}
@@ -173,13 +178,15 @@ export function ChartsPage() {
               yAxisId="mood"
               orientation="right"
               hide={!showMood}
-              domain={[-100, 100]}
-              ticks={[-100, -50, 0]}
+              domain={moodOnly ? [0, 100] : [-100, 100]}
+              ticks={moodOnly ? [0, 25, 50, 75, 100] : [-100, -50, 0]}
               tick={{ fill: "var(--color-muted-foreground)", fontSize: 11 }}
               axisLine={false}
               tickLine={false}
               width={36}
-              tickFormatter={(value: number) => (value < 0 ? `${Math.abs(value)}%` : "")}
+              tickFormatter={(value: number) =>
+                moodOnly ? `${value}%` : value < 0 ? `${Math.abs(value)}%` : ""
+              }
             />
             {mode === "year" ? (
               <Tooltip content={<YearTooltip visibleCount={visibleCount} />} />
@@ -206,20 +213,23 @@ export function ChartsPage() {
                     key="biweekly"
                     dataKey="count"
                     name="Attività (media giornaliera)"
-                    fill="#8e1a5e"
                     yAxisId="left"
                     radius={[4, 4, 0, 0]}
                     maxBarSize={20}
-                  />,
+                  >
+                    {counts.map((c, i) => (
+                      <Cell key={i} fill={activityGradient(c, minCount, maxCount)} />
+                    ))}
+                  </Bar>,
                 ]}
             {showMood ? (
               <Bar
-                dataKey="moodBar"
+                dataKey={moodOnly ? (row: { mood: number | null }) => row.mood : "moodBar"}
                 name="Umore"
                 yAxisId="mood"
                 xAxisId="mood"
                 isAnimationActive={false}
-                radius={[0, 0, 4, 4]}
+                radius={moodOnly ? [4, 4, 0, 0] : [0, 0, 4, 4]}
                 maxBarSize={mode === "year" ? 20 : mode === "month" ? 12 : 40}
               >
                 {visible.rows.map((row, i) => (
@@ -373,3 +383,16 @@ function YearTooltip({
   );
 }
 
+
+/** Sfumatura delle barre annuali: azzurro (minimo) → blu → viola → rosa (massimo). */
+const ACTIVITY_STOPS = ["#38bdf8", "#2563eb", "#a855f7", "#ec4899"];
+function activityGradient(value: number, min: number, max: number): string {
+  const t = max > min ? (value - min) / (max - min) : 0;
+  const pos = t * (ACTIVITY_STOPS.length - 1);
+  const i = Math.min(ACTIVITY_STOPS.length - 2, Math.floor(pos));
+  const f = pos - i;
+  const a = parseInt((ACTIVITY_STOPS[i] ?? "#000000").slice(1), 16);
+  const b = parseInt((ACTIVITY_STOPS[i + 1] ?? "#000000").slice(1), 16);
+  const mix = (sh: number) => Math.round(((a >> sh) & 255) * (1 - f) + ((b >> sh) & 255) * f);
+  return `rgb(${mix(16)}, ${mix(8)}, ${mix(0)})`;
+}

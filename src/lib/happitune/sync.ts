@@ -11,6 +11,7 @@ import {
   archiveConflicts,
   flushWrites,
   initDb,
+  isStorageWritable,
   isReadOnly,
   normalize,
   readDb,
@@ -109,6 +110,11 @@ async function runSync(): Promise<boolean> {
   setStatus({ kind: "syncing" });
   try {
     await initDb();
+    // Archivio illeggibile: sincronizzare caricherebbe uno stato vuoto sopra quello remoto.
+    if (!isStorageWritable()) {
+      setStatus({ kind: "off" });
+      return false;
+    }
     const { syncId, authKey, key } = await keysFor(config.code);
     let localChanged = false;
     for (let attempt = 0; attempt < 4; attempt++) {

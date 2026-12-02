@@ -2,6 +2,17 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
+## 2026-12-02 — Versione, grafici e note
+- Numero di versione dell'app (`src/lib/version.ts`) mostrato nella Diagnostica e incluso nel report.
+- Se nei grafici è visibile solo l'umore, le barre crescono verso l'alto (0–100%).
+- Aprendo una nota il cursore si posiziona alla fine del testo.
+- Grafico annuale: barre delle attività sfumate da azzurro/blu (minimo) a viola/rosa (massimo).
+
+## 2026-12-02 — Avvio protetto dei dati e diagnostica
+- Se i dati salvati non si possono leggere, l'app non riparte più "vuota": le modifiche e la sincronizzazione vengono sospese e compare un avviso con "Ricarica".
+- Diagnostica nascosta: 5 tocchi rapidi sul titolo "Umore e attività" aprono i controlli dell'archivio e il download di un report senza dati personali.
+- Regole per gli agenti aggiornate con motivazioni ("Why:").
+
 ## 2026-11-05 — Calendario più compatto
 - Mese abbreviato a 3 lettere nell'intestazione dei giorni (es. «Nov»).
 - Mini-batteria del calendario accorciata del 30%.

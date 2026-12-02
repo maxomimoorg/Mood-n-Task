@@ -1,0 +1,2 @@
+- Never write to Dexie or call `commit` without `isStorageWritable()`; never reset `cache` to `emptyDb()` on an error while writes stay enabled. Why: a failed read followed by auto-save would wipe the user's data.
+- Schema changes add a new `this.version(n)`; never edit or remove an existing version. Why: Dexie upgrades existing devices from the old versions.

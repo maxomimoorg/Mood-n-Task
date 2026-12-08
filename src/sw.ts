@@ -89,5 +89,14 @@ self.addEventListener("fetch", (event) => {
 
   if (["script", "style", "font", "image"].includes(request.destination)) {
     event.respondWith(handleAsset(request));
+// Nel Service Worker di Mood n Task (sw.js / workbox)
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (url.pathname.startsWith('/pkmn-assets/')) {
+    event.respondWith(
+      caches.open('pkmn-assets-v1').then((cache) =>
+        cache.match(event.request).then((res) => res || fetch(event.request))
+      )
+    );
   }
 });

@@ -2,6 +2,13 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
+## 2026-12-09 — Segnale del Pokédex e schede informative
+- L'icona del Pokédex sfarfalla come un'onda quadra: si accende al primo ingresso in Umore e attività dopo l'installazione e all'apertura del Pokédex, si spegne al ritorno su Umore e attività.
+- Dopo una ricompensa l'icona si accende e continua a lampeggiare (1 s spenta, 0,3 s accesa) finché non si apre il Pokédex.
+- Le info delle Sfere mostrano i Pokémon di cui favoriscono la cattura; gli strumenti evolutivi elencano le evoluzioni interessate; Lettera del Professore e Cartucce mostrano effetto, regione e Pokémon iniziali.
+- Rimossi i pulsanti Collezione/Inventario: restano le quattro schede Pokémon, Sfere, Oggetti e Cartucce.
+- Test allineati alla nomenclatura "Poké Sfera" e ai nuovi campi del catalogo strumenti.
+
 ## 2026-12-09 — Inventario completo e ricompense 50/50
 - Collezionabili non ottenuti nascosti per impostazione iniziale; switch per mostrarli e colonne calcolate sul catalogo totale quando attivo.
 - Inventario diviso in Pokémon, Sfere, Oggetti evolutivi e Cartucce, con la Lettera del Professore nelle Cartucce.

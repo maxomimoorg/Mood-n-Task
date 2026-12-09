@@ -46,6 +46,8 @@ const thunderStone: ItemEntry = {
   displayName: "Pietratuono",
   file: "thunder-stone.png",
   category: "stone",
+  rarityTier: "",
+  dropRatePercent: 0,
 };
 
 describe("linea evolutiva Pokémon", () => {

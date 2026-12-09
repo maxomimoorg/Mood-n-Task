@@ -13,11 +13,19 @@ import {
   readItemEntries,
   readItemEvolutions,
   readPokemonEntries,
+  sphereName,
   type BallEntry,
   type ItemEntry,
   type ItemEvolution,
   type PokemonEntry,
 } from "./catalog";
+import {
+  BALL_AFFINITY,
+  cartridgeDescription,
+  cartridgeRegion,
+  PROFS_LETTER_DESCRIPTION,
+  REGIONS,
+} from "./catalogInfo";
 import { rarityStyle, typeStyle } from "./labels";
 import { buildEvolutionLine, type EvolutionStage } from "./evolution";
 import {
@@ -28,7 +36,6 @@ import {
 } from "./collection";
 
 export function PokemonCollection() {
-  const [tab, setTab] = useState<"pokemon" | "balls">("pokemon");
   const [inventoryTab, setInventoryTab] = useState<"pokemon" | "balls" | "items" | "cartridges">("pokemon");
   const [showUnowned, setShowUnowned] = useState(false);
   const [query, setQuery] = useState("");
@@ -107,6 +114,43 @@ export function PokemonCollection() {
     };
   }
 
+  const pokemonById = new Map(pokemon.map((entry) => [entry.id, entry]));
+  const pokemonName = (id: string) => pokemonById.get(id)?.displayName ?? id;
+
+  /** Informazioni aggiuntive per Sfere, strumenti evolutivi, Lettera e Cartucce. */
+  function inventoryInfoRows(entry: BallEntry | ItemEntry): [string, ReactNode][] {
+    if (inventoryTab === "balls") {
+      const affinity = ("affinity" in entry && entry.affinity) || BALL_AFFINITY[entry.id];
+      return affinity ? [["Cattura favorita", sphereName(affinity)]] : [];
+    }
+    if (entry.id === "profs-letter") {
+      const starters = REGIONS.flatMap((region) => region.starters.map(pokemonName));
+      return [
+        ["Effetto", ("descriptionIt" in entry && entry.descriptionIt) || PROFS_LETTER_DESCRIPTION],
+        ["Iniziali", <span className="block">{starters.join(", ")}</span>],
+      ];
+    }
+    const region = cartridgeRegion(entry.id);
+    if (region) {
+      const regional = pokemon.filter((p) => region.starters.some((s) => s === p.id));
+      return [
+        ["Regione", `${region.nameIt} · Gen ${region.generation}`],
+        ["Effetto", ("descriptionIt" in entry && entry.descriptionIt) || cartridgeDescription(entry.id)],
+        ["Iniziali", regional.map((p) => p.displayName).join(", ") || "—"],
+      ];
+    }
+    const evolutions = itemEvolutions.filter((link) => link.item === entry.id);
+    if (evolutions.length === 0) return [];
+    return [[
+      "Evoluzioni",
+      <ul className="w-full space-y-0.5">
+        {evolutions.map((link) => (
+          <li key={`${link.from}-${link.to}`}>{pokemonName(link.from)} → {pokemonName(link.to)}</li>
+        ))}
+      </ul>,
+    ]];
+  }
+
   const evolutionLine = detail?.pokemon
     ? buildEvolutionLine(detail.pokemon, pokemon, itemEvolutions, items)
     : [];
@@ -117,37 +161,16 @@ export function PokemonCollection() {
         {uniquePokemon}/{pokemon.length} specie e forme trovate · {totalBalls} Sfere nello zaino
       </p>
 
-        <div className="grid grid-cols-2 gap-2">
-          <Button
-            type="button"
-            variant={tab === "pokemon" ? "default" : "outline"}
-            aria-pressed={tab === "pokemon"}
-            onClick={() => setTab("pokemon")}
-          >
-            Collezione
-          </Button>
-          <Button
-            type="button"
-            variant={tab === "balls" ? "default" : "outline"}
-            aria-pressed={tab === "balls"}
-            onClick={() => setTab("balls")}
-          >
-            Inventario
-          </Button>
-        </div>
-
         <label className="flex items-center justify-between gap-3 text-sm">
           Mostra non ottenuti
           <Switch checked={showUnowned} onCheckedChange={setShowUnowned} aria-label="Mostra non ottenuti" />
         </label>
-        {tab === "balls" ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {([ ["pokemon", "Pokémon"], ["balls", "Sfere"], ["items", "Oggetti"], ["cartridges", "Cartucce"] ] as const).map(([key, label]) => (
               <Button key={key} variant={inventoryTab === key ? "default" : "outline"} aria-pressed={inventoryTab === key} onClick={() => setInventoryTab(key)}>{label}</Button>
             ))}
-          </div>
-        ) : null}
-        {tab === "pokemon" || inventoryTab === "pokemon" ? (
+        </div>
+        {inventoryTab === "pokemon" ? (
           <>
             <label className="relative block">
               <span className="sr-only">Cerca nel Pokédex</span>
@@ -211,7 +234,8 @@ export function PokemonCollection() {
                         rows: [
                           ["Rarità", <RarityBadge tier={entry.rarityTier ?? ""} />],
                           ["Probabilità", percentLabel(entry.dropRatePercent ?? 0)],
-                          ["Possedute", String(count)],
+                          ...inventoryInfoRows(entry),
+                          [inventoryTab === "balls" ? "Possedute" : "Posseduti", String(count)],
                         ],
                       })
                     }

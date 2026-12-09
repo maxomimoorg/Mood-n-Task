@@ -1,7 +1,7 @@
 # Tasks
-- [ ] Hide unowned collectibles by default and size grids using the selected visibility mode.
-- [ ] Split inventory into Pokémon, Sfere, Oggetti and Cartucce, including the professor’s letter.
-- [ ] Apply 50/50 Pokémon versus other rewards with catalog weights; test and verify the flow.
+- [x] Hide unowned collectibles by default and size grids using the selected visibility mode.
+- [x] Split inventory into Pokémon, Sfere, Oggetti and Cartucce, including the professor’s letter.
+- [x] Apply 50/50 Pokémon versus other rewards with catalog weights; test and verify the flow.
 - [x] Keep enlarged Pokémon and item sprites pixel-sharp in the grid and lightbox.
 - [x] Show evolutionary lines and required evolution items in the Pokédex lightbox.
 - [x] Add evolution tests, update CHANGELOG.md, verify the preview and commit the changes.

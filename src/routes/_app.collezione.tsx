@@ -1,5 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { PokemonCollection } from "@/features/pokemon/PokemonCollection";
+import { PokedexIcon } from "@/features/pokemon/PokedexIcon";
+import {
+  PKMN_POKEDEX_ALERT_KEY,
+  PKMN_POKEDEX_CLOSED_KEY,
+  setFlag,
+} from "@/features/pokemon/pokedexSignal";
 
 export const Route = createFileRoute("/_app/collezione")({
   head: () => ({
@@ -16,6 +23,8 @@ export const Route = createFileRoute("/_app/collezione")({
 });
 
 function CollectionPage() {
+  // Aprire il Pokédex conferma le ricompense: il lampeggio sulla pagina giorno si ferma.
+  useEffect(() => setFlag("local", PKMN_POKEDEX_ALERT_KEY, false), []);
   return (
     <main className="mx-auto w-full max-w-xl px-4 pb-16 pt-5 md:max-w-4xl md:px-8">
       <header className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
@@ -25,16 +34,10 @@ function CollectionPage() {
         <Link
           to="/oggi"
           aria-label="Chiudi Pokédex e torna a Umore e attività"
+          onClick={() => setFlag("session", PKMN_POKEDEX_CLOSED_KEY, true)}
           className="shrink-0 rounded-lg p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <img
-            src="/pokedex-frame-on.png"
-            alt=""
-            width={32}
-            height={32}
-            className="h-9 w-9 md:h-12 md:w-12"
-            style={{ imageRendering: "pixelated" }}
-          />
+          <PokedexIcon mode="power-on" className="h-9 w-9 md:h-12 md:w-12" />
         </Link>
       </header>
       <PokemonCollection />

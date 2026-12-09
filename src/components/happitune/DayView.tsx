@@ -50,6 +50,15 @@ import { usePokemonModuleActive } from "@/features/pokemon/usePokemonModuleActiv
 import { awardActivityReward } from "@/features/pokemon/collection";
 import { ballImageUrl, itemImageUrl, pokemonImageUrl } from "@/features/pokemon/catalog";
 import { CachedAssetImage } from "@/features/pokemon/CachedAssetImage";
+import { PokedexIcon, type PokedexIconMode } from "@/features/pokemon/PokedexIcon";
+import {
+  PKMN_POKEDEX_ALERT_KEY,
+  PKMN_POKEDEX_CLOSED_KEY,
+  PKMN_POKEDEX_SEEN_KEY,
+  readFlag,
+  setFlag,
+  takeFlag,
+} from "@/features/pokemon/pokedexSignal";
 
 export function DayView({ day, editing = false }: { day: string; editing?: boolean }) {
   const { readOnly } = useSession();
@@ -72,6 +81,21 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
   const showPokedex = pokemonActive && !sharedGo;
 
   useEffect(() => setSort(loadSortPreference()), []);
+
+  // Segnale del Pokédex: accensione al primo ingresso, spegnimento al ritorno, lampeggio dopo una ricompensa.
+  const [pokedexMode, setPokedexMode] = useState<PokedexIconMode>("off");
+  useEffect(() => {
+    if (!showPokedex) return;
+    if (readFlag(PKMN_POKEDEX_ALERT_KEY)) {
+      takeFlag("session", PKMN_POKEDEX_CLOSED_KEY);
+      setPokedexMode("alert");
+    } else if (takeFlag("session", PKMN_POKEDEX_CLOSED_KEY)) {
+      setPokedexMode("power-off");
+    } else if (!readFlag(PKMN_POKEDEX_SEEN_KEY)) {
+      setFlag("local", PKMN_POKEDEX_SEEN_KEY, true);
+      setPokedexMode("power-on");
+    }
+  }, [showPokedex]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -118,6 +142,8 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
       if (variables.done) {
         const reward = awardActivityReward(day, variables.activityId);
         if (reward) {
+          setFlag("local", PKMN_POKEDEX_ALERT_KEY, true);
+          setPokedexMode("alert");
           toast.success("Nuova ricompensa!", {
             description: reward.name,
             icon: (
@@ -383,14 +409,7 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
               aria-label="Apri Collezione Pokémon"
               className="flex min-w-0 flex-1 items-center justify-center rounded-xl border border-border py-1.5 transition-colors hover:border-primary md:py-3"
             >
-              <img
-                src="/pokedex-frame-off.png"
-                alt=""
-                width={32}
-                height={32}
-                className="h-8 w-8 md:h-12 md:w-12"
-                style={{ imageRendering: "pixelated" }}
-              />
+              <PokedexIcon mode={pokedexMode} className="h-8 w-8 md:h-12 md:w-12" />
             </Link>
           ) : null}
         </div>

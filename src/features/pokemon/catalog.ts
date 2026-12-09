@@ -34,6 +34,8 @@ export interface BallEntry {
   file: string;
   rarityTier: string;
   dropRatePercent: number;
+  /** Pokémon favoriti nella cattura, se il catalogo lo riporta. */
+  affinity?: string;
 }
 
 export interface ItemEntry {
@@ -44,6 +46,7 @@ export interface ItemEntry {
   category: string;
   rarityTier?: string;
   dropRatePercent?: number;
+  descriptionIt?: string;
 }
 
 export interface ItemEvolution {
@@ -83,6 +86,8 @@ type RawCatalogEntry = {
   dropRatePercent?: unknown;
   category?: unknown;
   kind?: unknown;
+  affinity?: unknown;
+  descriptionIt?: unknown;
   evolvesFromId?: unknown;
   baseLineId?: unknown;
   kinship?: unknown;
@@ -155,6 +160,7 @@ export function parseBallEntries(raw: string | null): BallEntry[] {
       file,
       rarityTier: text(row.rarityTier),
       dropRatePercent: Math.max(0, number(row.dropRatePercent)),
+      ...(text(row.affinity) ? { affinity: text(row.affinity) } : {}),
     }];
   });
 }
@@ -174,6 +180,7 @@ export function parseItemEntries(raw: string | null): ItemEntry[] {
       category: text(row.category),
       rarityTier: text(row.rarityTier),
       dropRatePercent: Math.max(0, number(row.dropRatePercent)),
+      ...(text(row.descriptionIt) ? { descriptionIt: text(row.descriptionIt) } : {}),
     }];
   });
 }

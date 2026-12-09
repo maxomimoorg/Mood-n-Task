@@ -10,184 +10,33 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AppRouteImport } from './routes/_app'
-import { Route as FaviconDotpngRouteImport } from './routes/favicon[.]png'
-import { Route as Icon192DotpngRouteImport } from './routes/icon-192[.]png'
-import { Route as Icon512DotpngRouteImport } from './routes/icon-512[.]png'
-import { Route as AppCalendarioRouteImport } from './routes/_app.calendario'
-import { Route as AppGraficiRouteImport } from './routes/_app.grafici'
-import { Route as AppOggiRouteImport } from './routes/_app.oggi'
-import { Route as ApiPkmnDownloadRouteImport } from './routes/api/pkmn-download'
-import { Route as ApiShareRouteImport } from './routes/api/share'
-import { Route as ApiSyncRouteImport } from './routes/api/sync'
-import { Route as VTokenRouteImport } from './routes/v.$token'
-import { Route as AppGiornoDayRouteImport } from './routes/_app.giorno.$day'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppRoute = AppRouteImport.update({
-  id: '/_app',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FaviconDotpngRoute = FaviconDotpngRouteImport.update({
-  id: '/favicon.png',
-  path: '/favicon.png',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const Icon192DotpngRoute = Icon192DotpngRouteImport.update({
-  id: '/icon-192.png',
-  path: '/icon-192.png',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const Icon512DotpngRoute = Icon512DotpngRouteImport.update({
-  id: '/icon-512.png',
-  path: '/icon-512.png',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AppCalendarioRoute = AppCalendarioRouteImport.update({
-  id: '/calendario',
-  path: '/calendario',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppGraficiRoute = AppGraficiRouteImport.update({
-  id: '/grafici',
-  path: '/grafici',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppOggiRoute = AppOggiRouteImport.update({
-  id: '/oggi',
-  path: '/oggi',
-  getParentRoute: () => AppRoute,
-} as any)
-const ApiPkmnDownloadRoute = ApiPkmnDownloadRouteImport.update({
-  id: '/api/pkmn-download',
-  path: '/api/pkmn-download',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiShareRoute = ApiShareRouteImport.update({
-  id: '/api/share',
-  path: '/api/share',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiSyncRoute = ApiSyncRouteImport.update({
-  id: '/api/sync',
-  path: '/api/sync',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const VTokenRoute = VTokenRouteImport.update({
-  id: '/v/$token',
-  path: '/v/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AppGiornoDayRoute = AppGiornoDayRouteImport.update({
-  id: '/giorno/$day',
-  path: '/giorno/$day',
-  getParentRoute: () => AppRoute,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/favicon.png': typeof FaviconDotpngRoute
-  '/icon-192.png': typeof Icon192DotpngRoute
-  '/icon-512.png': typeof Icon512DotpngRoute
-  '/calendario': typeof AppCalendarioRoute
-  '/grafici': typeof AppGraficiRoute
-  '/oggi': typeof AppOggiRoute
-  '/api/pkmn-download': typeof ApiPkmnDownloadRoute
-  '/api/share': typeof ApiShareRoute
-  '/api/sync': typeof ApiSyncRoute
-  '/v/$token': typeof VTokenRoute
-  '/giorno/$day': typeof AppGiornoDayRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/favicon.png': typeof FaviconDotpngRoute
-  '/icon-192.png': typeof Icon192DotpngRoute
-  '/icon-512.png': typeof Icon512DotpngRoute
-  '/calendario': typeof AppCalendarioRoute
-  '/grafici': typeof AppGraficiRoute
-  '/oggi': typeof AppOggiRoute
-  '/api/pkmn-download': typeof ApiPkmnDownloadRoute
-  '/api/share': typeof ApiShareRoute
-  '/api/sync': typeof ApiSyncRoute
-  '/v/$token': typeof VTokenRoute
-  '/giorno/$day': typeof AppGiornoDayRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/_app': typeof AppRouteWithChildren
-  '/favicon.png': typeof FaviconDotpngRoute
-  '/icon-192.png': typeof Icon192DotpngRoute
-  '/icon-512.png': typeof Icon512DotpngRoute
-  '/_app/calendario': typeof AppCalendarioRoute
-  '/_app/grafici': typeof AppGraficiRoute
-  '/_app/oggi': typeof AppOggiRoute
-  '/api/pkmn-download': typeof ApiPkmnDownloadRoute
-  '/api/share': typeof ApiShareRoute
-  '/api/sync': typeof ApiSyncRoute
-  '/v/$token': typeof VTokenRoute
-  '/_app/giorno/$day': typeof AppGiornoDayRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/'
-    | '/favicon.png'
-    | '/icon-192.png'
-    | '/icon-512.png'
-    | '/calendario'
-    | '/grafici'
-    | '/oggi'
-    | '/api/pkmn-download'
-    | '/api/share'
-    | '/api/sync'
-    | '/v/$token'
-    | '/giorno/$day'
+  fullPaths: '/'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/'
-    | '/favicon.png'
-    | '/icon-192.png'
-    | '/icon-512.png'
-    | '/calendario'
-    | '/grafici'
-    | '/oggi'
-    | '/api/pkmn-download'
-    | '/api/share'
-    | '/api/sync'
-    | '/v/$token'
-    | '/giorno/$day'
-  id:
-    | '__root__'
-    | '/'
-    | '/_app'
-    | '/favicon.png'
-    | '/icon-192.png'
-    | '/icon-512.png'
-    | '/_app/calendario'
-    | '/_app/grafici'
-    | '/_app/oggi'
-    | '/api/pkmn-download'
-    | '/api/share'
-    | '/api/sync'
-    | '/v/$token'
-    | '/_app/giorno/$day'
+  to: '/'
+  id: '__root__' | '/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AppRoute: typeof AppRouteWithChildren
-  FaviconDotpngRoute: typeof FaviconDotpngRoute
-  Icon192DotpngRoute: typeof Icon192DotpngRoute
-  Icon512DotpngRoute: typeof Icon512DotpngRoute
-  ApiPkmnDownloadRoute: typeof ApiPkmnDownloadRoute
-  ApiShareRoute: typeof ApiShareRoute
-  ApiSyncRoute: typeof ApiSyncRoute
-  VTokenRoute: typeof VTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -199,119 +48,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app': {
-      id: '/_app'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AppRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/favicon.png': {
-      id: '/favicon.png'
-      path: '/favicon.png'
-      fullPath: '/favicon.png'
-      preLoaderRoute: typeof FaviconDotpngRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/icon-192.png': {
-      id: '/icon-192.png'
-      path: '/icon-192.png'
-      fullPath: '/icon-192.png'
-      preLoaderRoute: typeof Icon192DotpngRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/icon-512.png': {
-      id: '/icon-512.png'
-      path: '/icon-512.png'
-      fullPath: '/icon-512.png'
-      preLoaderRoute: typeof Icon512DotpngRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_app/calendario': {
-      id: '/_app/calendario'
-      path: '/calendario'
-      fullPath: '/calendario'
-      preLoaderRoute: typeof AppCalendarioRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/grafici': {
-      id: '/_app/grafici'
-      path: '/grafici'
-      fullPath: '/grafici'
-      preLoaderRoute: typeof AppGraficiRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/oggi': {
-      id: '/_app/oggi'
-      path: '/oggi'
-      fullPath: '/oggi'
-      preLoaderRoute: typeof AppOggiRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/api/pkmn-download': {
-      id: '/api/pkmn-download'
-      path: '/api/pkmn-download'
-      fullPath: '/api/pkmn-download'
-      preLoaderRoute: typeof ApiPkmnDownloadRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/share': {
-      id: '/api/share'
-      path: '/api/share'
-      fullPath: '/api/share'
-      preLoaderRoute: typeof ApiShareRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/sync': {
-      id: '/api/sync'
-      path: '/api/sync'
-      fullPath: '/api/sync'
-      preLoaderRoute: typeof ApiSyncRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/v/$token': {
-      id: '/v/$token'
-      path: '/v/$token'
-      fullPath: '/v/$token'
-      preLoaderRoute: typeof VTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_app/giorno/$day': {
-      id: '/_app/giorno/$day'
-      path: '/giorno/$day'
-      fullPath: '/giorno/$day'
-      preLoaderRoute: typeof AppGiornoDayRouteImport
-      parentRoute: typeof AppRoute
-    }
   }
 }
 
-interface AppRouteChildren {
-  AppCalendarioRoute: typeof AppCalendarioRoute
-  AppGraficiRoute: typeof AppGraficiRoute
-  AppOggiRoute: typeof AppOggiRoute
-  AppGiornoDayRoute: typeof AppGiornoDayRoute
-}
-
-const AppRouteChildren: AppRouteChildren = {
-  AppCalendarioRoute: AppCalendarioRoute,
-  AppGraficiRoute: AppGraficiRoute,
-  AppOggiRoute: AppOggiRoute,
-  AppGiornoDayRoute: AppGiornoDayRoute,
-}
-
-const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AppRoute: AppRouteWithChildren,
-  FaviconDotpngRoute: FaviconDotpngRoute,
-  Icon192DotpngRoute: Icon192DotpngRoute,
-  Icon512DotpngRoute: Icon512DotpngRoute,
-  ApiPkmnDownloadRoute: ApiPkmnDownloadRoute,
-  ApiShareRoute: ApiShareRoute,
-  ApiSyncRoute: ApiSyncRoute,
-  VTokenRoute: VTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

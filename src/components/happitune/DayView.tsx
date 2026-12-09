@@ -1,9 +1,8 @@
 import { DiagnosticsPanel } from "@/components/diagnostics/DiagnosticsPanel";
 import { createTapCounter } from "@/lib/diagnostics/activation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
 import { NavAction, useSession } from "@/lib/happitune/session";
 import {
   DndContext,
@@ -16,7 +15,16 @@ import {
 } from "@dnd-kit/core";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { SortableContext, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, CalendarDays, Plus, Settings, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  BarChart3,
+  CalendarDays,
+  Plus,
+  Settings,
+  X,
+} from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MoodModule } from "./MoodModule";
 import { ActivityRow } from "./ActivityRow";
@@ -47,9 +55,8 @@ import {
   type SortPreference,
 } from "@/lib/happitune/sort";
 import { usePokemonModuleActive } from "@/features/pokemon/usePokemonModuleActive";
-import { awardActivityReward } from "@/features/pokemon/collection";
-import { ballImageUrl, itemImageUrl, pokemonImageUrl } from "@/features/pokemon/catalog";
-import { CachedAssetImage } from "@/features/pokemon/CachedAssetImage";
+import { awardActivityReward, type PokemonReward } from "@/features/pokemon/collection";
+import { CaptureNotification } from "@/features/pokemon/CaptureNotification";
 import { PokedexIcon, type PokedexIconMode } from "@/features/pokemon/PokedexIcon";
 import {
   PKMN_POKEDEX_ALERT_KEY,
@@ -62,6 +69,8 @@ import {
 
 export function DayView({ day, editing = false }: { day: string; editing?: boolean }) {
   const { readOnly } = useSession();
+  const [rewards, setRewards] = useState<PokemonReward[]>([]);
+  const dismissReward = useCallback(() => setRewards((queue) => queue.slice(1)), []);
   const [diagOpen, setDiagOpen] = useState(false);
   const tapCounter = useRef(createTapCounter());
   const navigate = useNavigate();
@@ -101,7 +110,6 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { distance: 4 } }),
   );
-
 
   const ids = order ?? activities.map((activity) => activity.id);
   const manualOrdered = ids
@@ -144,16 +152,7 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
         if (reward) {
           setFlag("local", PKMN_POKEDEX_ALERT_KEY, true);
           setPokedexMode("alert");
-          toast.success("Nuova ricompensa!", {
-            description: `${reward.name}${reward.duplicate ? " (già posseduto)" : ""} · +${reward.xp} XP`,
-            icon: (
-              <CachedAssetImage
-                src={reward.kind === "ball" ? ballImageUrl(reward) : reward.kind === "item" ? itemImageUrl(reward) : pokemonImageUrl(reward)}
-                alt=""
-                className="h-8 w-8"
-              />
-            ),
-          });
+          setRewards((queue) => [...queue, reward]);
         }
       }
       void refreshDay();
@@ -259,10 +258,18 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
+      {rewards[0] ? (
+        <CaptureNotification key={rewards[0].id} reward={rewards[0]} onClose={dismissReward} />
+      ) : null}
       <header className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="select-none text-2xl font-semibold tracking-tight md:text-4xl" onClick={() => tapCounter.current.tap() && setDiagOpen(true)}>Umore e attività</h1>
+            <h1
+              className="select-none text-2xl font-semibold tracking-tight md:text-4xl"
+              onClick={() => tapCounter.current.tap() && setDiagOpen(true)}
+            >
+              Umore e attività
+            </h1>
             <Popover open={sortOpen} onOpenChange={setSortOpen}>
               <PopoverTrigger asChild>
                 <button
@@ -400,14 +407,15 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
               }}
               className="flex min-w-0 flex-[3] items-center justify-center gap-2 rounded-xl border border-dashed border-border py-3 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground md:py-6 md:text-xl"
             >
-              <Plus className="h-4 w-4 shrink-0 md:h-6 md:w-6" /> <span className="truncate">Nuova attività</span>
+              <Plus className="h-4 w-4 shrink-0 md:h-6 md:w-6" />{" "}
+              <span className="truncate">Nuova attività</span>
             </button>
           )}
           {showPokedex ? (
             <Link
               to="/collezione"
               aria-label="Apri Collezione Pokémon"
-              className="flex min-w-0 flex-1 items-center justify-center rounded-xl border border-border py-1.5 transition-colors hover:border-primary md:py-3"
+              className="flex min-w-0 flex-1 items-center justify-center border-none py-0 outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <PokedexIcon mode={pokedexMode} className="h-8 w-8 md:h-12 md:w-12" />
             </Link>
@@ -416,13 +424,13 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
       )}
 
       {readOnly ? null : (
-      <ActivityEditor
-        open={editorOpen}
-        activity={editingActivity}
-        onOpenChange={setEditorOpen}
-        onSave={(draft) => saveActivity.mutate(draft)}
-        onDelete={() => removeActivity.mutate()}
-      />
+        <ActivityEditor
+          open={editorOpen}
+          activity={editingActivity}
+          onOpenChange={setEditorOpen}
+          onSave={(draft) => saveActivity.mutate(draft)}
+          onDelete={() => removeActivity.mutate()}
+        />
       )}
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} readOnly={readOnly} />
       <DiagnosticsPanel open={diagOpen} onOpenChange={setDiagOpen} />

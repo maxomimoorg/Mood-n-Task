@@ -2,6 +2,18 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
+## 2026-12-09 — Notifiche coordinate, regioni e preferiti Pokémon
+- Importato il sorgente autorevole di Mood-n-Task/beta, inclusi configurazioni, lockfile, `.lovable/`, `functions/` e `wrangler.toml`; main non modificato.
+- Ricompense da attività: sprite in un cerchio centrale con animazione splash/pop e banner superiore con nome, rarità, duplicato e XP; chiusura coordinata dopo 3,5 secondi o tap, con coda per ricompense ravvicinate.
+- Impostazioni Pokémon tra Condivisione e Zona pericolosa; disinstallazione solo dopo conferma, con progressi e preferiti conservati. Conferme visualizzate sopra il dialogo Impostazioni.
+- Pulsante Pokédex senza bordo: altezza verificata identica a Nuova attività, 46 px mobile e 78 px desktop.
+- Mostra non ottenuti: accordion Kanto–Paldea, regione attiva aperta, generazioni romane, ottenuti/totale e percentuale; densità calcolata sul catalogo regionale. Vista compatta unificata quando disattivo.
+- Preferiti persistenti in CollectionState, cuore pixel-art nel solo lightbox e ordinamento per primi nella rispettiva griglia.
+- Ombra Pokémon bloccati al 70%, lucchetto e fotogramma statico mantenuti; badge rarità e tipi ufficiali anche nelle statistiche.
+- Affinità sfere adattate dal repository pkmn: contribuiscono al peso di estrazione e si consuma una unità di ciascuna sfera contribuente alla cattura, anche duplicata; sfere estranee e ricompense oggetto non consumano unità.
+- Mappa canonica precalcolata per locksFor e stillCache condivisa per i frame statici.
+- Suite Vitest aggiornata: preferiti (salvataggio, migrazione, ordinamento), consumo sfere, regioni e forme canoniche. Verificati nell’anteprima installazione reale, starter, preferiti dopo ricaricamento, statistiche, ricompensa e disinstallazione senza perdita di progressi; pubblicazione Cloudflare lasciata al flusso di esportazione dell’utente.
+
 ## 2026-12-09 — XP investibili, onboarding e nuova /collezione
 - Saldo di XP liberi investibili (+1, +10, +100, con rimborso) sui Pokémon non posseduti; soglia per il 100% pari a (indice rarità + 1) × 100 XP; al 100% l'estrazione lo garantisce, altrimenti il peso cresce in proporzione.
 - Alla cattura si consumano gli XP investiti, 1 Sfera (Poké Ball o la più numerosa), lo strumento evolutivo e, per gli starter, la Lettera del Professore.

@@ -1,3 +1,10 @@
+import { PixelHeart } from "./PixelHeart";
+import {
+  Accordion,
+  AccordionItem,
+  AccordionTrigger,
+  AccordionContent,
+} from "@/components/ui/accordion";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, BarChart3, Lock, RotateCcw, Search } from "lucide-react";
 import {
@@ -10,6 +17,8 @@ import {
 import { CartridgeSlot } from "./CartridgeSlot";
 import { StarterOnboarding } from "./StarterOnboarding";
 import {
+  canonicalForms,
+  regionForCartridge,
   assignedXpFor,
   assignXp,
   lockReasons,
@@ -24,7 +33,7 @@ import {
 } from "./progression";
 import { Button } from "@/components/ui/button";
 import { CachedAssetImage } from "./CachedAssetImage";
-import { collectionGrid } from "./grid";
+import { collectionGrid, regionalGrids, GENERATION_ROMAN } from "./grid";
 import { Switch } from "@/components/ui/switch";
 import {
   ballImageUrl,
@@ -35,7 +44,6 @@ import {
   readItemEntries,
   readItemEvolutions,
   readPokemonEntries,
-
   type BallEntry,
   type ItemEntry,
   type ItemEvolution,
@@ -51,6 +59,7 @@ import {
 import { rarityStyle, typeStyle } from "./labels";
 import { buildEvolutionLine, type EvolutionStage } from "./evolution";
 import {
+  toggleFavorite,
   emptyCollection,
   PKMN_COLLECTION_EVENT,
   readCollection,
@@ -59,7 +68,9 @@ import {
 } from "./collection";
 
 export function PokemonCollection() {
-  const [inventoryTab, setInventoryTab] = useState<"pokemon" | "balls" | "items" | "cartridges">("pokemon");
+  const [inventoryTab, setInventoryTab] = useState<"pokemon" | "balls" | "items" | "cartridges">(
+    "pokemon",
+  );
   const [showUnowned, setShowUnowned] = useState(false);
   const [query, setQuery] = useState("");
   const [pokemon, setPokemon] = useState<PokemonEntry[]>([]);
@@ -96,28 +107,50 @@ export function PokemonCollection() {
     if (Object.keys(collection.pokemon).length === 0) setOnboardingOpen(true);
   }, [pokemon, collection]);
 
+  const canonicalById = useMemo(() => canonicalForms(pokemon), [pokemon]);
+  const pokemonById = useMemo(() => new Map(pokemon.map((entry) => [entry.id, entry])), [pokemon]);
   const locksFor = (entry: PokemonEntry): LockReason[] =>
-    lockReasons(entry, collection, pokemon, itemEvolutions);
+    lockReasons(entry, collection, pokemon, itemEvolutions, canonicalById);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("it");
-    return collectionGrid(pokemon, collection.pokemon, showUnowned).entries
-      .filter((entry) =>
-        !needle || `${entry.dexNumber} ${entry.displayName} ${entry.name}`.toLocaleLowerCase("it").includes(needle),
+    return collectionGrid(pokemon, collection.pokemon, showUnowned)
+      .entries.filter(
+        (entry) =>
+          !needle ||
+          `${entry.dexNumber} ${entry.displayName} ${entry.name}`
+            .toLocaleLowerCase("it")
+            .includes(needle),
       )
       .sort((a, b) => {
-        const owned = Number(Boolean(collection.pokemon[b.id])) - Number(Boolean(collection.pokemon[a.id]));
-        return owned || a.dexNumber - b.dexNumber || a.displayName.localeCompare(b.displayName, "it");
+        const favorite =
+          Number(Boolean(collection.favorites[b.id])) - Number(Boolean(collection.favorites[a.id]));
+        const owned =
+          Number(Boolean(collection.pokemon[b.id])) - Number(Boolean(collection.pokemon[a.id]));
+        return (
+          favorite ||
+          owned ||
+          a.dexNumber - b.dexNumber ||
+          a.displayName.localeCompare(b.displayName, "it")
+        );
       });
   }, [pokemon, query, collection, showUnowned]);
 
   const uniquePokemon = Object.keys(collection.pokemon).length;
   const totalBalls = Object.values(collection.balls).reduce((sum, count) => sum + count, 0);
   const pokemonGrid = collectionGrid(pokemon, collection.pokemon, showUnowned);
-  const inventoryEntries = inventoryTab === "balls" ? balls : items.filter((entry) =>
-    inventoryTab === "cartridges" ? isCartridge(entry) : !isCartridge(entry));
+  const inventoryEntries =
+    inventoryTab === "balls"
+      ? balls
+      : items.filter((entry) =>
+          inventoryTab === "cartridges" ? isCartridge(entry) : !isCartridge(entry),
+        );
   const inventoryCounts = inventoryTab === "balls" ? collection.balls : collection.items;
-  const inventoryGrid = collectionGrid<BallEntry | ItemEntry>(inventoryEntries, inventoryCounts, showUnowned);
+  const inventoryGrid = collectionGrid<BallEntry | ItemEntry>(
+    inventoryEntries,
+    inventoryCounts,
+    showUnowned,
+  );
 
   const [detail, setDetail] = useState<SpriteDetail | null>(null);
   const lastTrigger = useRef<HTMLButtonElement | null>(null);
@@ -135,6 +168,7 @@ export function PokemonCollection() {
     const count = collection.pokemon[entry.id] ?? 0;
     const owned = count > 0;
     return {
+      id: entry.id,
       src: pokemonImageUrl(entry),
       owned,
       pokemon: entry,
@@ -154,7 +188,6 @@ export function PokemonCollection() {
     };
   }
 
-  const pokemonById = new Map(pokemon.map((entry) => [entry.id, entry]));
   const pokemonName = (id: string) => pokemonById.get(id)?.displayName ?? id;
 
   /** Informazioni aggiuntive per Sfere, strumenti evolutivi, Lettera e Cartucce. */
@@ -175,25 +208,57 @@ export function PokemonCollection() {
       const regional = pokemon.filter((p) => region.starters.some((s) => s === p.id));
       return [
         ["Regione", `${region.nameIt} · Gen ${region.generation}`],
-        ["Effetto", ("descriptionIt" in entry && entry.descriptionIt) || cartridgeDescription(entry.id)],
+        [
+          "Effetto",
+          ("descriptionIt" in entry && entry.descriptionIt) || cartridgeDescription(entry.id),
+        ],
         ["Iniziali", regional.map((p) => p.displayName).join(", ") || "—"],
       ];
     }
     const evolutions = itemEvolutions.filter((link) => link.item === entry.id);
     if (evolutions.length === 0) return [];
-    return [[
-      "Evoluzioni",
-      <ul className="w-full space-y-0.5">
-        {evolutions.map((link) => (
-          <li key={`${link.from}-${link.to}`}>{pokemonName(link.from)} → {pokemonName(link.to)}</li>
-        ))}
-      </ul>,
-    ]];
+    return [
+      [
+        "Evoluzioni",
+        <ul className="w-full space-y-0.5">
+          {evolutions.map((link) => (
+            <li key={`${link.from}-${link.to}`}>
+              {pokemonName(link.from)} → {pokemonName(link.to)}
+            </li>
+          ))}
+        </ul>,
+      ],
+    ];
   }
 
   const evolutionLine = detail?.pokemon
     ? buildEvolutionLine(detail.pokemon, pokemon, itemEvolutions, items)
     : [];
+
+  function renderPokemonGrid(entries: PokemonEntry[], columns: number) {
+    return (
+      <SpriteGrid columns={columns}>
+        {entries.map((entry) => {
+          const owned = (collection.pokemon[entry.id] ?? 0) > 0;
+          const locked = !owned && locksFor(entry).length > 0;
+          const label = owned
+            ? `${entry.displayName}, n. ${dexLabel(entry.dexNumber)}`
+            : `Pokémon non ancora trovato, n. ${dexLabel(entry.dexNumber)}`;
+          return (
+            <SpriteCell
+              key={entry.id}
+              src={pokemonImageUrl(entry)}
+              label={label}
+              owned={owned}
+              dimClass="opacity-20 grayscale"
+              locked={locked}
+              onOpen={(trigger) => openDetail(trigger, pokemonDetail(entry))}
+            />
+          );
+        })}
+      </SpriteGrid>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -205,26 +270,53 @@ export function PokemonCollection() {
           onChange={(id) => update((state) => setActiveCartridge(state, id))}
         />
         <div className="flex shrink-0 flex-col justify-center rounded-lg border border-border bg-card px-2 py-1 text-right">
-          <span className="text-[10px] uppercase leading-none tracking-wide text-muted-foreground">XP liberi</span>
-          <span className="text-sm font-semibold leading-tight text-foreground" data-testid="free-xp">{collection.xp}</span>
+          <span className="text-[10px] uppercase leading-none tracking-wide text-muted-foreground">
+            XP liberi
+          </span>
+          <span
+            className="text-sm font-semibold leading-tight text-foreground"
+            data-testid="free-xp"
+          >
+            {collection.xp}
+          </span>
         </div>
       </div>
       <p className="text-xs text-muted-foreground md:text-sm">
         {uniquePokemon}/{pokemon.length} specie e forme · {totalBalls} Sfere
       </p>
 
-        <label className="flex items-center justify-between gap-3 text-sm">
-          Mostra non ottenuti
-          <Switch checked={showUnowned} onCheckedChange={setShowUnowned} aria-label="Mostra non ottenuti" />
-        </label>
-        <div className="grid grid-cols-4 gap-1 sm:gap-2">
-            {([ ["pokemon", "Pokémon"], ["balls", "Sfere"], ["items", "Oggetti"], ["cartridges", "Cartucce"] ] as const).map(([key, label]) => (
-              <Button key={key} size="sm" variant={inventoryTab === key ? "default" : "outline"} aria-pressed={inventoryTab === key} onClick={() => setInventoryTab(key)} className="h-8 min-w-0 px-1 text-xs sm:h-9 sm:px-3 sm:text-sm">{label}</Button>
-            ))}
-        </div>
-        {inventoryTab === "pokemon" ? (
-          <>
-            <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,1fr)] gap-2">
+      <label className="flex items-center justify-between gap-3 text-sm">
+        Mostra non ottenuti
+        <Switch
+          checked={showUnowned}
+          onCheckedChange={setShowUnowned}
+          aria-label="Mostra non ottenuti"
+        />
+      </label>
+      <div className="grid grid-cols-4 gap-1 sm:gap-2">
+        {(
+          [
+            ["pokemon", "Pokémon"],
+            ["balls", "Sfere"],
+            ["items", "Oggetti"],
+            ["cartridges", "Cartucce"],
+          ] as const
+        ).map(([key, label]) => (
+          <Button
+            key={key}
+            size="sm"
+            variant={inventoryTab === key ? "default" : "outline"}
+            aria-pressed={inventoryTab === key}
+            onClick={() => setInventoryTab(key)}
+            className="h-8 min-w-0 px-1 text-xs sm:h-9 sm:px-3 sm:text-sm"
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      {inventoryTab === "pokemon" ? (
+        <>
+          <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,1fr)] gap-2">
             <label className="relative block min-w-0">
               <span className="sr-only">Cerca nel Pokédex</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -235,127 +327,175 @@ export function PokemonCollection() {
                 className="w-full rounded-lg border border-input bg-background py-2 pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </label>
-            <Button variant="outline" className="h-auto min-w-0" aria-label="Statistiche" onClick={() => setStatsOpen(true)}>
+            <Button
+              variant="outline"
+              className="h-auto min-w-0"
+              aria-label="Statistiche"
+              onClick={() => setStatsOpen(true)}
+            >
               <BarChart3 className="h-4 w-4" aria-hidden="true" />
             </Button>
-            </div>
-            <div className="rounded-lg border border-border bg-background p-2">
-              {uniquePokemon === 0 ? (
-                <p className="mb-2 rounded-lg bg-card p-3 text-sm text-muted-foreground">
-                  Completa un&apos;attività di oggi o di ieri per ricevere la prima ricompensa.
-                </p>
-              ) : null}
-              <SpriteGrid columns={pokemonGrid.columns}>
-                {filtered.map((entry) => {
-                  const owned = (collection.pokemon[entry.id] ?? 0) > 0;
-                  const locked = !owned && locksFor(entry).length > 0;
-                  const label = owned
-                    ? `${entry.displayName}, n. ${dexLabel(entry.dexNumber)}`
-                    : `Pokémon non ancora trovato, n. ${dexLabel(entry.dexNumber)}`;
-                  return (
-                    <SpriteCell
-                      key={entry.id}
-                      src={pokemonImageUrl(entry)}
-                      label={label}
-                      owned={owned}
-                      dimClass="opacity-20 grayscale"
-                      locked={locked}
-                      onOpen={(trigger) => openDetail(trigger, pokemonDetail(entry))}
-                    />
-                  );
-                })}
-              </SpriteGrid>
-              {filtered.length === 0 ? (
-                <p className="py-8 text-center text-sm text-muted-foreground">Nessun Pokémon trovato.</p>
-              ) : null}
-            </div>
-          </>
-        ) : (
-          <div className="rounded-lg border border-border bg-background p-2">
-            <SpriteGrid columns={inventoryGrid.columns}>
-              {inventoryGrid.entries.map((entry) => {
-                const count = inventoryCounts[entry.id] ?? 0;
-                const src = inventoryTab === "balls" ? ballImageUrl(entry) : itemImageUrl(entry);
-                const owned = count > 0;
-                return (
-                  <SpriteCell
-                    key={entry.id}
-                    src={src}
-                    label={`${entry.displayName}, possedute: ${count}`}
-                    owned={owned}
-                    dimClass="opacity-45"
-                    onOpen={(trigger) =>
-                      openDetail(trigger, {
-                        src,
-                        owned,
-                        pokemon: null,
-                        title: entry.displayName,
-                        rows: [
-                          ["Rarità", <RarityBadge tier={entry.rarityTier ?? ""} />],
-                          ["Probabilità", percentLabel(entry.dropRatePercent ?? 0)],
-                          ...inventoryInfoRows(entry),
-                          [inventoryTab === "balls" ? "Possedute" : "Posseduti", String(count)],
-                        ],
-                      })
-                    }
-                  />
-                );
-              })}
-            </SpriteGrid>
-            {inventoryGrid.entries.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">Nessun elemento ottenuto.</p> : null}
           </div>
-        )}
+          <div className="rounded-lg border border-border bg-background p-2">
+            {uniquePokemon === 0 ? (
+              <p className="mb-2 rounded-lg bg-card p-3 text-sm text-muted-foreground">
+                Completa un&apos;attività di oggi o di ieri per ricevere la prima ricompensa.
+              </p>
+            ) : null}
+            {showUnowned ? (
+              <Accordion
+                key={collection.activeCartridge ?? "none"}
+                type="multiple"
+                defaultValue={[regionForCartridge(collection.activeCartridge)?.id ?? ""]}
+              >
+                {regionalGrids(pokemon, collection.pokemon, collection.favorites).map((group) => (
+                  <AccordionItem key={group.region.id} value={group.region.id}>
+                    <AccordionTrigger className="gap-2">
+                      <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2 gap-y-1 pr-2">
+                        <span>
+                          {group.region.nameIt} · Gen{" "}
+                          {GENERATION_ROMAN[group.region.generation - 1]}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {group.obtained} / {group.total} · {group.percent}%
+                        </span>
+                      </span>
+                    </AccordionTrigger>
+                    <AccordionContent>
+                      {renderPokemonGrid(
+                        filtered.filter(
+                          (entry) => pokemonGeneration(entry) === group.region.generation,
+                        ),
+                        group.columns,
+                      )}
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+            ) : (
+              renderPokemonGrid(filtered, pokemonGrid.columns)
+            )}
+            {filtered.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                Nessun Pokémon trovato.
+              </p>
+            ) : null}
+          </div>
+        </>
+      ) : (
+        <div className="rounded-lg border border-border bg-background p-2">
+          <SpriteGrid columns={inventoryGrid.columns}>
+            {inventoryGrid.entries.map((entry) => {
+              const count = inventoryCounts[entry.id] ?? 0;
+              const src = inventoryTab === "balls" ? ballImageUrl(entry) : itemImageUrl(entry);
+              const owned = count > 0;
+              return (
+                <SpriteCell
+                  key={entry.id}
+                  src={src}
+                  label={`${entry.displayName}, possedute: ${count}`}
+                  owned={owned}
+                  dimClass="opacity-45"
+                  onOpen={(trigger) =>
+                    openDetail(trigger, {
+                      id: entry.id,
+                      src,
+                      owned,
+                      pokemon: null,
+                      title: entry.displayName,
+                      rows: [
+                        ["Rarità", <RarityBadge tier={entry.rarityTier ?? ""} />],
+                        ["Probabilità", percentLabel(entry.dropRatePercent ?? 0)],
+                        ...inventoryInfoRows(entry),
+                        [inventoryTab === "balls" ? "Possedute" : "Posseduti", String(count)],
+                      ],
+                    })
+                  }
+                />
+              );
+            })}
+          </SpriteGrid>
+          {inventoryGrid.entries.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              Nessun elemento ottenuto.
+            </p>
+          ) : null}
+        </div>
+      )}
 
-        {detail ? (
-          <SpriteLightbox
-            detail={detail}
-            evolutionLine={evolutionLine}
-            ownedPokemon={collection.pokemon}
-            xpPanel={detail.pokemon && !detail.owned ? {
-              free: collection.xp,
-              assigned: assignedXpFor(collection, detail.pokemon.id),
-              cost: xpCostForRarity(detail.pokemon.rarityTier),
-              progress: xpProgress(collection, detail.pokemon.id, detail.pokemon.rarityTier),
-              onAssign: (amount) => {
-                const target = detail.pokemon;
-                if (target) update((state) => assignXp(state, target, amount));
-              },
-              onRefund: () => {
-                const target = detail.pokemon;
-                if (target) update((state) => refundXp(state, target.id));
-              },
-            } : null}
-            onSelectPokemon={(entry) => setDetail(pokemonDetail(entry))}
-            onClose={closeDetail}
-          />
-        ) : null}
+      {detail ? (
+        <SpriteLightbox
+          detail={detail}
+          favorite={Boolean(collection.favorites[detail.id])}
+          onToggleFavorite={() => update((state) => toggleFavorite(state, detail.id))}
+          evolutionLine={evolutionLine}
+          ownedPokemon={collection.pokemon}
+          xpPanel={
+            detail.pokemon && !detail.owned
+              ? {
+                  free: collection.xp,
+                  assigned: assignedXpFor(collection, detail.pokemon.id),
+                  cost: xpCostForRarity(detail.pokemon.rarityTier),
+                  progress: xpProgress(collection, detail.pokemon.id, detail.pokemon.rarityTier),
+                  onAssign: (amount) => {
+                    const target = detail.pokemon;
+                    if (target) update((state) => assignXp(state, target, amount));
+                  },
+                  onRefund: () => {
+                    const target = detail.pokemon;
+                    if (target) update((state) => refundXp(state, target.id));
+                  },
+                }
+              : null
+          }
+          onSelectPokemon={(entry) => setDetail(pokemonDetail(entry))}
+          onClose={closeDetail}
+        />
+      ) : null}
 
-        <StarterOnboarding
-          open={onboardingOpen}
-          pokemon={pokemon}
-          onStart={(regionId, starterId) => update((state) => startAdventure(state, regionId, starterId))}
-          onClose={() => setOnboardingOpen(false)}
-        />
-        <StatsDialog
-          open={statsOpen}
-          onOpenChange={setStatsOpen}
-          pokemon={pokemon}
-          owned={collection.pokemon}
-          totalBalls={totalBalls}
-          xp={collection.xp}
-        />
+      <StarterOnboarding
+        open={onboardingOpen}
+        pokemon={pokemon}
+        onStart={(regionId, starterId) =>
+          update((state) => startAdventure(state, regionId, starterId))
+        }
+        onClose={() => setOnboardingOpen(false)}
+      />
+      <StatsDialog
+        open={statsOpen}
+        onOpenChange={setStatsOpen}
+        pokemon={pokemon}
+        owned={collection.pokemon}
+        totalBalls={totalBalls}
+        xp={collection.xp}
+      />
     </div>
   );
 }
 
-function StatBar({ label, owned, total }: { label: ReactNode; owned: number; total: number }) {
+function StatBar({
+  label,
+  owned,
+  total,
+  color,
+}: {
+  label: ReactNode;
+  owned: number;
+  total: number;
+  color?: string;
+}) {
   const pct = total > 0 ? Math.round((owned / total) * 100) : 0;
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 text-xs">
       <span className="min-w-0 truncate text-foreground">{label}</span>
-      <span className="text-muted-foreground">{owned}/{total}</span>
+      <span className="text-muted-foreground">
+        {owned}/{total}
+      </span>
       <span className="col-span-2 h-1.5 overflow-hidden rounded-full bg-muted">
-        <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+        <span
+          className="block h-full rounded-full bg-primary"
+          style={{ width: `${pct}%`, ...(color ? { backgroundColor: color } : {}) }}
+        />
       </span>
     </li>
   );
@@ -384,15 +524,28 @@ function StatsDialog({
       <DialogContent className="max-h-[90vh] max-w-sm overflow-y-auto p-4 sm:p-5">
         <DialogHeader>
           <DialogTitle>Statistiche</DialogTitle>
-          <DialogDescription>{totalBalls} Sfere nello zaino · {xp} XP liberi</DialogDescription>
+          <DialogDescription>
+            {totalBalls} Sfere nello zaino · {xp} XP liberi
+          </DialogDescription>
         </DialogHeader>
-        <ul className="space-y-2"><StatBar label="Totale" owned={count(pokemon)} total={pokemon.length} /></ul>
+        <ul className="space-y-2">
+          <StatBar label="Totale" owned={count(pokemon)} total={pokemon.length} />
+        </ul>
         <section>
           <h4 className="mb-1 text-xs font-semibold text-muted-foreground">Per regione</h4>
           <ul className="space-y-2">
             {REGIONS.map((region) => {
-              const list = pokemon.filter((entry) => pokemonGeneration(entry) === region.generation);
-              return <StatBar key={region.id} label={`${region.nameIt} · Gen ${region.generation}`} owned={count(list)} total={list.length} />;
+              const list = pokemon.filter(
+                (entry) => pokemonGeneration(entry) === region.generation,
+              );
+              return (
+                <StatBar
+                  key={region.id}
+                  label={`${region.nameIt} · Gen ${region.generation}`}
+                  owned={count(list)}
+                  total={list.length}
+                />
+              );
             })}
           </ul>
         </section>
@@ -401,7 +554,15 @@ function StatsDialog({
           <ul className="space-y-2">
             {RARITY_ORDER.map((tier) => {
               const list = pokemon.filter((entry) => entry.rarityTier === tier);
-              return <StatBar key={tier} label={rarityStyle(tier).label} owned={count(list)} total={list.length} />;
+              return (
+                <StatBar
+                  key={tier}
+                  label={<RarityBadge tier={tier} />}
+                  color={rarityStyle(tier).background}
+                  owned={count(list)}
+                  total={list.length}
+                />
+              );
             })}
           </ul>
         </section>
@@ -410,7 +571,14 @@ function StatsDialog({
           <ul className="space-y-2">
             {types.map((type) => {
               const list = pokemon.filter((entry) => entry.types.includes(type));
-              return <StatBar key={type} label={typeStyle(type).label} owned={count(list)} total={list.length} />;
+              return (
+                <StatBar
+                  key={type}
+                  label={<TypeBadges types={[type]} />}
+                  owned={count(list)}
+                  total={list.length}
+                />
+              );
             })}
           </ul>
         </section>
@@ -429,6 +597,7 @@ interface XpPanel {
 }
 
 interface SpriteDetail {
+  id: string;
   src: string;
   owned: boolean;
   pokemon: PokemonEntry | null;
@@ -497,9 +666,14 @@ function SpriteCell({
       className="relative block aspect-square w-full min-w-0 appearance-none border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-ring"
       style={{ contentVisibility: "auto", containIntrinsicSize: "64px" }}
     >
-      <CachedAssetImage src={src} alt={label} still={locked} className={`h-full w-full ${owned || locked ? "" : dimClass}`} />
+      <CachedAssetImage
+        src={src}
+        alt={label}
+        still={locked}
+        className={`h-full w-full ${owned || locked ? "" : dimClass}`}
+      />
       {locked ? (
-        <span className="absolute inset-0 grid place-items-center bg-black/99">
+        <span className="absolute inset-0 grid place-items-center pkmn-locked">
           <Lock className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
         </span>
       ) : null}
@@ -556,7 +730,9 @@ function EvolutionStageButton({
           className={`h-12 w-12 shrink-0 ${owned ? "" : "opacity-20 grayscale"}`}
         />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium text-foreground">{entry.displayName}</span>
+          <span className="block truncate text-sm font-medium text-foreground">
+            {entry.displayName}
+          </span>
           <span className="block text-xs text-muted-foreground">{stageLabel(entry)}</span>
         </span>
         <span className="shrink-0 text-xs text-muted-foreground">
@@ -568,6 +744,8 @@ function EvolutionStageButton({
 }
 
 function SpriteLightbox({
+  favorite,
+  onToggleFavorite,
   detail,
   evolutionLine,
   ownedPokemon,
@@ -575,6 +753,8 @@ function SpriteLightbox({
   onSelectPokemon,
   onClose,
 }: {
+  favorite: boolean;
+  onToggleFavorite: () => void;
   detail: SpriteDetail;
   evolutionLine: EvolutionStage[];
   ownedPokemon: Record<string, number>;
@@ -618,12 +798,29 @@ function SpriteLightbox({
             className={`h-full w-full ${detail.owned ? "" : "opacity-20 grayscale"}`}
           />
         </div>
-        <h3 className="text-center text-xl font-semibold text-foreground">{detail.title}</h3>
+        <div className="flex items-center gap-3">
+          <h3 className="text-center text-xl font-semibold text-foreground">{detail.title}</h3>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={favorite ? "Rimuovi dai preferiti" : "Aggiungi ai preferiti"}
+            aria-pressed={favorite}
+            title={favorite ? "Rimuovi dai preferiti" : "Aggiungi ai preferiti"}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleFavorite();
+            }}
+          >
+            <PixelHeart filled={favorite} />
+          </Button>
+        </div>
         <dl className="grid w-full max-w-xs grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           {detail.rows.map(([term, value]) => (
             <div key={term} className="contents">
               <dt className="text-muted-foreground">{term}</dt>
-              <dd className="flex flex-wrap justify-end gap-1 text-right text-foreground">{value}</dd>
+              <dd className="flex flex-wrap justify-end gap-1 text-right text-foreground">
+                {value}
+              </dd>
             </div>
           ))}
         </dl>
@@ -640,8 +837,18 @@ function SpriteLightbox({
                 {xpPanel.assigned}/{xpPanel.cost} · {Math.round(xpPanel.progress * 100)}%
               </span>
             </div>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(xpPanel.progress * 100)} aria-label="Probabilità garantita">
-              <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${xpPanel.progress * 100}%` }} />
+            <div
+              className="mt-1 h-2 overflow-hidden rounded-full bg-muted"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(xpPanel.progress * 100)}
+              aria-label="Probabilità garantita"
+            >
+              <div
+                className="h-full rounded-full bg-primary transition-all"
+                style={{ width: `${xpPanel.progress * 100}%` }}
+              />
             </div>
             <div className="mt-2 grid grid-cols-[1fr_1fr_1fr_auto] gap-1">
               {[1, 10, 100].map((amount) => (
@@ -667,13 +874,21 @@ function SpriteLightbox({
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
             </div>
-            <p className="mt-1 text-[11px] text-muted-foreground">Saldo: {xpPanel.free} XP. Al 100% l'estrazione lo garantisce.</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Saldo: {xpPanel.free} XP. Al 100% l'estrazione lo garantisce.
+            </p>
           </section>
         ) : null}
 
         {detail.pokemon && evolutionLine.length > 0 ? (
-          <section className="w-full max-w-md border-t border-border pt-4" aria-labelledby="evolution-line-title">
-            <h4 id="evolution-line-title" className="text-center text-sm font-semibold text-foreground">
+          <section
+            className="w-full max-w-md border-t border-border pt-4"
+            aria-labelledby="evolution-line-title"
+          >
+            <h4
+              id="evolution-line-title"
+              className="text-center text-sm font-semibold text-foreground"
+            >
               Linea evolutiva
             </h4>
             <p className="pb-3 pt-1 text-center text-xs text-muted-foreground">

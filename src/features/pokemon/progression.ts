@@ -2,7 +2,14 @@ import type { ItemEvolution, PokemonEntry } from "./catalog";
 import { REGIONS } from "./catalogInfo";
 
 export const PROFS_LETTER_ID = "profs-letter";
-export const RARITY_ORDER = ["common", "uncommon", "rare", "ultra-rare", "legendary", "mythical"] as const;
+export const RARITY_ORDER = [
+  "common",
+  "uncommon",
+  "rare",
+  "ultra-rare",
+  "legendary",
+  "mythical",
+] as const;
 
 /** Stato minimo che serve alle regole di progressione. */
 export interface ProgressionState {
@@ -36,7 +43,7 @@ export function cartridgeId(regionId: string): string {
 }
 
 export function regionForCartridge(id: string | null) {
-  return id ? REGIONS.find((region) => cartridgeId(region.id) === id) ?? null : null;
+  return id ? (REGIONS.find((region) => cartridgeId(region.id) === id) ?? null) : null;
 }
 
 export function isStarterEntry(entry: PokemonEntry): boolean {
@@ -52,14 +59,25 @@ export function activeGeneration(state: ProgressionState): number | null {
   return regionForCartridge(id)?.generation ?? null;
 }
 
-export function requiredEvolutionItem(entry: PokemonEntry, itemEvolutions: ItemEvolution[]): string | null {
+export function requiredEvolutionItem(
+  entry: PokemonEntry,
+  itemEvolutions: ItemEvolution[],
+): string | null {
   return itemEvolutions.find((link) => link.to === entry.id)?.item ?? null;
 }
 
 /** Forma canonica di una forma alternativa: stessa specie, non alternativa. */
-function canonicalForm(entry: PokemonEntry, all: PokemonEntry[]): PokemonEntry | null {
-  return all.find((other) =>
-    other.dexNumber === entry.dexNumber && !other.kinship.isAlternativeForm && other.id !== entry.id) ?? null;
+export function canonicalForms(all: PokemonEntry[]): Map<string, PokemonEntry> {
+  const bases = new Map<number, PokemonEntry>();
+  for (const entry of all)
+    if (!entry.kinship.isAlternativeForm && !bases.has(entry.dexNumber))
+      bases.set(entry.dexNumber, entry);
+  const result = new Map<string, PokemonEntry>();
+  for (const entry of all) {
+    const base = bases.get(entry.dexNumber);
+    if (base && base.id !== entry.id) result.set(entry.id, base);
+  }
+  return result;
 }
 
 /** Perché un Pokémon non è (ancora) estraibile. Vuoto = estraibile. */
@@ -68,15 +86,17 @@ export function lockReasons(
   state: ProgressionState,
   all: PokemonEntry[],
   itemEvolutions: ItemEvolution[],
+  canonical: Map<string, PokemonEntry> = canonicalForms(all),
 ): LockReason[] {
   const reasons: LockReason[] = [];
   const owns = (id: string) => (state.pokemon[id] ?? 0) > 0;
   if (activeGeneration(state) !== pokemonGeneration(entry)) reasons.push("cartridge");
   const stage = entry.kinship.stage;
   let lineage = false;
-  if ((stage === "fase1" || stage === "fase2") && entry.evolvesFromId && !owns(entry.evolvesFromId)) lineage = true;
+  if ((stage === "fase1" || stage === "fase2") && entry.evolvesFromId && !owns(entry.evolvesFromId))
+    lineage = true;
   if (entry.kinship.isAlternativeForm) {
-    const base = canonicalForm(entry, all);
+    const base = canonical.get(entry.id);
     if (base && !owns(base.id)) lineage = true;
   }
   if (lineage) reasons.push("lineage");
@@ -97,10 +117,11 @@ export function obtainablePokemon(
 ): PokemonEntry[] {
   const generation = activeGeneration(state);
   if (generation === null) return [];
+  const canonical = canonicalForms(all);
   return all.filter((entry) => {
     if (pokemonGeneration(entry) !== generation) return false;
     if ((state.pokemon[entry.id] ?? 0) > 0) return true;
-    return lockReasons(entry, state, all, itemEvolutions).length === 0;
+    return lockReasons(entry, state, all, itemEvolutions, canonical).length === 0;
   });
 }
 
@@ -119,7 +140,11 @@ export function startersForRegion(regionId: string): string[] {
 }
 
 /** Onboarding: registra lo starter, inserisce la cartuccia della regione e consuma la Lettera. */
-export function startAdventure<T extends ProgressionState>(state: T, regionId: string, starterId: string): T {
+export function startAdventure<T extends ProgressionState>(
+  state: T,
+  regionId: string,
+  starterId: string,
+): T {
   if (Object.keys(state.pokemon).length > 0) return state;
   if (!startersForRegion(regionId).includes(starterId)) return state;
   const cartridge = cartridgeId(regionId);
@@ -157,12 +182,18 @@ export function assignXp<T extends ProgressionState>(
   amount: number,
 ): T {
   const free = state.xp ?? 0;
-  const owned = target.kind === "ball" || target.kind === "item" ? 0 : state.pokemon[target.id] ?? 0;
+  const owned =
+    target.kind === "ball" || target.kind === "item" ? 0 : (state.pokemon[target.id] ?? 0);
   const current = assignedXpFor(state, target.id);
   const missing = xpCostForRarity(target.rarityTier) - current;
-  if (!Number.isInteger(amount) || amount <= 0 || owned > 0 || missing <= 0 || free < amount) return state;
+  if (!Number.isInteger(amount) || amount <= 0 || owned > 0 || missing <= 0 || free < amount)
+    return state;
   const spent = Math.min(amount, missing);
-  return { ...state, xp: free - spent, assignedXp: { ...state.assignedXp, [target.id]: current + spent } };
+  return {
+    ...state,
+    xp: free - spent,
+    assignedXp: { ...state.assignedXp, [target.id]: current + spent },
+  };
 }
 
 /** Restituisce al saldo gli XP investiti su un collezionabile. */
@@ -185,7 +216,10 @@ export function ballForCatch(balls: Record<string, number>): string | null {
   let best: string | null = null;
   let max = 0;
   for (const [id, count] of Object.entries(balls)) {
-    if (count > max) { best = id; max = count; }
+    if (count > max) {
+      best = id;
+      max = count;
+    }
   }
   return best;
 }

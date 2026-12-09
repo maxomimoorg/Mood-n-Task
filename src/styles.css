@@ -174,3 +174,102 @@
     transform: scale(1);
   }
 }
+
+:root {
+  --pkmn-notice: oklch(0.08 0 0 / 90%);
+  --pkmn-notice-text: oklch(0.98 0 0);
+  --pkmn-notice-border: oklch(0.8 0 0 / 50%);
+  --pkmn-lock-shadow: oklch(0 0 0 / 70%);
+  --pkmn-heart-outline: oklch(0 0 0);
+  --pkmn-heart-empty: oklch(0.8 0 0);
+  --pkmn-heart-fill: oklch(0.65 0.29 350);
+}
+.pkmn-locked {
+  background: var(--pkmn-lock-shadow);
+}
+.pkmn-heart {
+  width: 24px;
+  height: 24px;
+}
+.pkmn-heart-outline {
+  fill: var(--pkmn-heart-empty);
+}
+.pkmn-heart-inner {
+  fill: var(--card);
+}
+.pkmn-heart-filled .pkmn-heart-outline {
+  fill: var(--pkmn-heart-outline);
+}
+.pkmn-heart-filled .pkmn-heart-inner {
+  fill: var(--pkmn-heart-fill);
+}
+.pkmn-capture {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+}
+.pkmn-capture-banner,
+.pkmn-capture-splash {
+  pointer-events: auto;
+  color: var(--pkmn-notice-text);
+  background: var(--pkmn-notice);
+  border: 1px solid var(--pkmn-notice-border);
+  backdrop-filter: blur(8px);
+}
+.pkmn-capture-banner:hover,
+.pkmn-capture-splash:hover {
+  background: var(--pkmn-notice);
+}
+.pkmn-capture-banner {
+  position: absolute;
+  top: max(18px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - 32px));
+  height: auto;
+  min-height: 72px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  animation: pkmn-banner-in 200ms ease-out;
+}
+.pkmn-capture-splash {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 140px;
+  height: 140px;
+  padding: 0;
+  border-radius: 50%;
+  animation: pkmn-splash-in 380ms ease-out;
+}
+@keyframes pkmn-splash-in {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.35);
+  }
+  70% {
+    transform: translate(-50%, -50%) scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+@keyframes pkmn-banner-in {
+  from {
+    opacity: 0;
+    translate: 0 -12px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pkmn-capture-banner,
+  .pkmn-capture-splash {
+    animation: none;
+  }
+}

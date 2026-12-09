@@ -1,8 +1,4 @@
-import {
-  PKMN_ASSETS_BASE_URL,
-  PKMN_DATA_KEY,
-  PKMN_ITEMS_KEY,
-} from "./pokemonInstaller";
+import { PKMN_ASSETS_BASE_URL, PKMN_DATA_KEY, PKMN_ITEMS_KEY } from "./pokemonInstaller";
 
 export interface PokemonKinship {
   stage: string;
@@ -29,6 +25,10 @@ export interface PokemonEntry {
   generation?: number;
   /** Starter ufficiale della regione (solo forma base). */
   isStarter?: boolean;
+  catchRate?: number | null;
+  baseSpeed?: number | null;
+  weightKg?: number | null;
+  status?: string;
 }
 
 export interface BallEntry {
@@ -98,6 +98,10 @@ type RawCatalogEntry = {
   types?: unknown;
   generation?: unknown;
   isStarter?: unknown;
+  catchRate?: unknown;
+  baseSpeed?: unknown;
+  weightKg?: unknown;
+  status?: unknown;
 };
 
 type RawItemEvolution = {
@@ -111,7 +115,9 @@ function parseEntries(raw: string | null): RawCatalogEntry[] {
   try {
     const data = JSON.parse(raw) as { entries?: unknown };
     return Array.isArray(data.entries)
-      ? data.entries.filter((value): value is RawCatalogEntry => Boolean(value && typeof value === "object"))
+      ? data.entries.filter((value): value is RawCatalogEntry =>
+          Boolean(value && typeof value === "object"),
+        )
       : [];
   } catch {
     return [];
@@ -125,32 +131,37 @@ export function parsePokemonEntries(raw: string | null): PokemonEntry[] {
     const file = text(row.file);
     if (!id || !file) return [];
     const name = text(row.name) || id;
-    const kinship = row.kinship && typeof row.kinship === "object"
-      ? row.kinship as RawKinship
-      : {};
-    return [{
-      id,
-      name,
-      displayName: text(row.displayNameIt) || text(row.displayName) || name,
-      dexNumber: number(row.dexNumber),
-      file,
-      rarityTier: text(row.rarityTier),
-      dropRatePercent: Math.max(0, number(row.dropRatePercent)),
-      evolvesFromId: text(row.evolvesFromId) || null,
-      baseLineId: text(row.baseLineId) || id,
-      kinship: {
-        stage: text(kinship.stage),
-        rank: number(kinship.rank),
-        isMega: boolean(kinship.isMega),
-        isGigamax: boolean(kinship.isGigamax),
-        isAlternativeForm: boolean(kinship.isAlternativeForm),
+    const kinship =
+      row.kinship && typeof row.kinship === "object" ? (row.kinship as RawKinship) : {};
+    return [
+      {
+        id,
+        name,
+        displayName: text(row.displayNameIt) || text(row.displayName) || name,
+        dexNumber: number(row.dexNumber),
+        file,
+        rarityTier: text(row.rarityTier),
+        dropRatePercent: Math.max(0, number(row.dropRatePercent)),
+        evolvesFromId: text(row.evolvesFromId) || null,
+        baseLineId: text(row.baseLineId) || id,
+        kinship: {
+          stage: text(kinship.stage),
+          rank: number(kinship.rank),
+          isMega: boolean(kinship.isMega),
+          isGigamax: boolean(kinship.isGigamax),
+          isAlternativeForm: boolean(kinship.isAlternativeForm),
+        },
+        types: Array.isArray(row.types)
+          ? row.types.filter((t): t is string => typeof t === "string" && t.length > 0)
+          : [],
+        ...(number(row.generation) > 0 ? { generation: number(row.generation) } : {}),
+        catchRate: typeof row.catchRate === "number" ? row.catchRate : null,
+        baseSpeed: typeof row.baseSpeed === "number" ? row.baseSpeed : null,
+        weightKg: typeof row.weightKg === "number" ? row.weightKg : null,
+        status: text(row.status),
+        ...(typeof row.isStarter === "boolean" ? { isStarter: row.isStarter } : {}),
       },
-      types: Array.isArray(row.types)
-        ? row.types.filter((t): t is string => typeof t === "string" && t.length > 0)
-        : [],
-      ...(number(row.generation) > 0 ? { generation: number(row.generation) } : {}),
-      ...(typeof row.isStarter === "boolean" ? { isStarter: row.isStarter } : {}),
-    }];
+    ];
   });
 }
 
@@ -161,15 +172,17 @@ export function parseBallEntries(raw: string | null): BallEntry[] {
     const file = text(row.file);
     if (!id || !file) return [];
     const name = text(row.name) || id;
-    return [{
-      id,
-      name,
-      displayName: ballName(id, text(row.displayName) || name),
-      file,
-      rarityTier: text(row.rarityTier),
-      dropRatePercent: Math.max(0, number(row.dropRatePercent)),
-      ...(text(row.affinity) ? { affinity: text(row.affinity) } : {}),
-    }];
+    return [
+      {
+        id,
+        name,
+        displayName: ballName(id, text(row.displayName) || name),
+        file,
+        rarityTier: text(row.rarityTier),
+        dropRatePercent: Math.max(0, number(row.dropRatePercent)),
+        ...(text(row.affinity) ? { affinity: text(row.affinity) } : {}),
+      },
+    ];
   });
 }
 
@@ -180,16 +193,18 @@ export function parseItemEntries(raw: string | null): ItemEntry[] {
     const file = text(row.file);
     if (!id || !file) return [];
     const name = text(row.name) || id;
-    return [{
-      id,
-      name,
-      displayName: text(row.displayNameIt) || text(row.displayName) || name,
-      file,
-      category: text(row.category),
-      rarityTier: text(row.rarityTier),
-      dropRatePercent: Math.max(0, number(row.dropRatePercent)),
-      ...(text(row.descriptionIt) ? { descriptionIt: text(row.descriptionIt) } : {}),
-    }];
+    return [
+      {
+        id,
+        name,
+        displayName: text(row.displayNameIt) || text(row.displayName) || name,
+        file,
+        category: text(row.category),
+        rarityTier: text(row.rarityTier),
+        dropRatePercent: Math.max(0, number(row.dropRatePercent)),
+        ...(text(row.descriptionIt) ? { descriptionIt: text(row.descriptionIt) } : {}),
+      },
+    ];
   });
 }
 

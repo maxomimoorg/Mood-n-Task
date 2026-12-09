@@ -19,3 +19,10 @@
 - [x] Switch mood to 0–100% scale (emoji, colors, slider, battery, charts, CSV, migration).
 - [x] Add CHANGELOG.md.
 - [x] Fix calendar emoji clipping (no overflow-hidden, full vertical rendering) and widen margins between date, activity marks and battery; verified at 390/620/1280px, tests pass.
+
+## Pokémon beta — ottimizzazioni
+- [x] Importare beta autorevole e preservare configurazioni Cloudflare.
+- [x] Doppia notifica, conferma disinstallazione e pulsante Pokédex.
+- [x] Regioni, preferiti, ombre e colori statistiche.
+- [x] Consumo sfere contribuenti, mappe canoniche e cache frame.
+- [x] Test completi, verifica mobile/desktop e CHANGELOG.

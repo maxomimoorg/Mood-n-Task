@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { BallEntry, ItemEvolution, PokemonEntry } from "@/features/pokemon/catalog";
-import { emptyCollection, grantActivityReward, type CollectionState } from "@/features/pokemon/collection";
+import {
+  emptyCollection,
+  grantActivityReward,
+  type CollectionState,
+} from "@/features/pokemon/collection";
 import {
   assignXp,
   lockReasons,
@@ -13,32 +17,61 @@ import {
 
 function mon(id: string, dexNumber: number, extra: Partial<PokemonEntry> = {}): PokemonEntry {
   return {
-    id, name: id, displayName: id, dexNumber, file: `${id}.png`, rarityTier: "common",
-    dropRatePercent: 10, evolvesFromId: null, baseLineId: id, types: ["normal"],
+    id,
+    name: id,
+    displayName: id,
+    dexNumber,
+    file: `${id}.png`,
+    rarityTier: "common",
+    dropRatePercent: 10,
+    evolvesFromId: null,
+    baseLineId: id,
+    types: ["normal"],
     kinship: { stage: "base", rank: 1, isMega: false, isGigamax: false, isAlternativeForm: false },
-    isStarter: false, ...extra,
+    isStarter: false,
+    ...extra,
   };
 }
 
 const rattata = mon("rattata", 19);
-const raticate = mon("raticate", 20, { evolvesFromId: "rattata", rarityTier: "uncommon",
-  kinship: { stage: "fase1", rank: 2, isMega: false, isGigamax: false, isAlternativeForm: false } });
+const raticate = mon("raticate", 20, {
+  evolvesFromId: "rattata",
+  rarityTier: "uncommon",
+  kinship: { stage: "fase1", rank: 2, isMega: false, isGigamax: false, isAlternativeForm: false },
+});
 const eevee = mon("eevee", 133, { isStarter: true, rarityTier: "rare" });
-const vaporeon = mon("vaporeon", 134, { evolvesFromId: "eevee",
-  kinship: { stage: "fase1", rank: 2, isMega: false, isGigamax: false, isAlternativeForm: false } });
+const vaporeon = mon("vaporeon", 134, {
+  evolvesFromId: "eevee",
+  kinship: { stage: "fase1", rank: 2, isMega: false, isGigamax: false, isAlternativeForm: false },
+});
 const chikorita = mon("chikorita", 152);
 const all = [rattata, raticate, eevee, vaporeon, chikorita];
 const evolutions: ItemEvolution[] = [{ from: "eevee", item: "water-stone", to: "vaporeon" }];
-const balls: BallEntry[] = [{ id: "poke-ball", name: "Poké Ball", displayName: "Poké Ball", file: "b.png", rarityTier: "common", dropRatePercent: 100 }];
+const balls: BallEntry[] = [
+  {
+    id: "poke-ball",
+    name: "Poké Ball",
+    displayName: "Poké Ball",
+    file: "b.png",
+    rarityTier: "common",
+    dropRatePercent: 100,
+  },
+];
 
 function kanto(extra: Partial<CollectionState> = {}): CollectionState {
-  return { ...emptyCollection(), items: { "cartridge-kanto": 1 }, activeCartridge: "cartridge-kanto", ...extra };
+  return {
+    ...emptyCollection(),
+    items: { "cartridge-kanto": 1 },
+    activeCartridge: "cartridge-kanto",
+    ...extra,
+  };
 }
 
 describe("soglie XP per rarità", () => {
   it("costa (indice rarità + 1) × 100", () => {
-    expect(["common", "uncommon", "rare", "ultra-rare", "legendary", "mythical"].map(xpCostForRarity))
-      .toEqual([100, 200, 300, 400, 500, 600]);
+    expect(
+      ["common", "uncommon", "rare", "ultra-rare", "legendary", "mythical"].map(xpCostForRarity),
+    ).toEqual([100, 200, 300, 400, 500, 600]);
   });
 });
 
@@ -77,12 +110,19 @@ describe("assegnazione XP", () => {
 });
 
 describe("estrazione e consumo alla cattura", () => {
-  const base = { day: "2026-12-09", activityId: "a", today: "2026-12-09", pokemon: all, balls, itemEvolutions: evolutions };
+  const base = {
+    day: "2026-12-09",
+    activityId: "a",
+    today: "2026-12-09",
+    pokemon: all,
+    balls,
+    itemEvolutions: evolutions,
+  };
 
   it("un Pokémon al 100% è garantito e consuma XP, sfera, strumento", () => {
     const state = kanto({
       pokemon: { eevee: 1 },
-      balls: { "poke-ball": 2 },
+      balls: { "poke-ball": 2, "great-ball": 2 },
       items: { "cartridge-kanto": 1, "water-stone": 1 },
       assignedXp: { vaporeon: 100, rattata: 30 },
     });
@@ -90,12 +130,16 @@ describe("estrazione e consumo alla cattura", () => {
     expect(result.reward?.id).toBe("vaporeon");
     expect(result.state.assignedXp["vaporeon"]).toBeUndefined();
     expect(result.state.assignedXp["rattata"]).toBe(30);
-    expect(result.state.balls["poke-ball"]).toBe(1);
+    expect(result.state.balls["great-ball"]).toBe(1);
+    expect(result.state.balls["poke-ball"]).toBe(2);
     expect(result.state.items["water-stone"]).toBeUndefined();
   });
 
   it("uno starter base consuma la Lettera del Professore", () => {
-    const state = kanto({ items: { "cartridge-kanto": 1, "profs-letter": 1 }, assignedXp: { eevee: 300 } });
+    const state = kanto({
+      items: { "cartridge-kanto": 1, "profs-letter": 1 },
+      assignedXp: { eevee: 300 },
+    });
     const result = grantActivityReward(state, { ...base, random: () => 0 });
     expect(result.reward?.id).toBe("eevee");
     expect(result.state.items["profs-letter"]).toBeUndefined();
@@ -106,7 +150,9 @@ describe("estrazione e consumo alla cattura", () => {
     expect(ids).toEqual(["rattata"]);
     expect(lockReasons(chikorita, kanto(), all, evolutions)).toContain("cartridge");
     expect(lockReasons(raticate, kanto(), all, evolutions)).toEqual(["lineage"]);
-    expect(lockReasons(vaporeon, kanto({ pokemon: { eevee: 1 } }), all, evolutions)).toEqual(["item"]);
+    expect(lockReasons(vaporeon, kanto({ pokemon: { eevee: 1 } }), all, evolutions)).toEqual([
+      "item",
+    ]);
     expect(lockReasons(eevee, kanto(), all, evolutions)).toEqual(["letter"]);
   });
 
@@ -119,7 +165,11 @@ describe("estrazione e consumo alla cattura", () => {
 
 describe("onboarding", () => {
   it("registra lo starter, inserisce la cartuccia e consuma la Lettera", () => {
-    const state = startAdventure<CollectionState>({ ...emptyCollection(), items: { "profs-letter": 1 } }, "kanto", "pikachu");
+    const state = startAdventure<CollectionState>(
+      { ...emptyCollection(), items: { "profs-letter": 1 } },
+      "kanto",
+      "pikachu",
+    );
     expect(state.pokemon).toEqual({ pikachu: 1 });
     expect(state.activeCartridge).toBe("cartridge-kanto");
     expect(state.items["cartridge-kanto"]).toBe(1);

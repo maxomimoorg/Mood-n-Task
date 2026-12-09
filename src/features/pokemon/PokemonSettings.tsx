@@ -1,3 +1,13 @@
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+} from "@/components/ui/alert-dialog";
 import { useEffect, useState } from "react";
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
@@ -11,6 +21,7 @@ import {
 } from "./pokemonInstaller";
 
 export function PokemonSettings() {
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [active, setActive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<InstallProgress | null>(null);
@@ -45,24 +56,55 @@ export function PokemonSettings() {
   }
 
   return (
-    <section className="rounded-xl border border-border bg-card p-3" aria-labelledby="pokemon-settings-title">
+    <section
+      className="rounded-xl border border-border bg-card p-3"
+      aria-labelledby="pokemon-settings-title"
+    >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p id="pokemon-settings-title" className="text-xs uppercase tracking-wide text-muted-foreground">
+          <p
+            id="pokemon-settings-title"
+            className="text-xs uppercase tracking-wide text-muted-foreground"
+          >
             Modalità Collezione Pokémon
           </p>
           <p className="pt-1 text-xs text-muted-foreground">
-            Completa le attività e ottieni Pokémon, Sfere, oggetti o Cartucce. Download on-demand: {PKMN_APPROX_SIZE_LABEL}.
+            Completa le attività e ottieni Pokémon, Sfere, oggetti o Cartucce. Download on-demand:{" "}
+            {PKMN_APPROX_SIZE_LABEL}.
           </p>
         </div>
         <Switch
           checked={active}
           disabled={busy}
-          onCheckedChange={(next) => void changeModule(next)}
+          onCheckedChange={(next) => (next ? void changeModule(true) : setConfirmOpen(true))}
           aria-label="Attiva Modalità Collezione Pokémon"
         />
       </div>
 
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Disinstallare il modulo Pokémon?</AlertDialogTitle>
+            <AlertDialogDescription>
+              I tuoi progressi e la collezione rimarranno salvati, ma i dati grafici scaricati
+              verranno rimossi da questo dispositivo.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Annulla</AlertDialogCancel>
+            <Button
+              variant="destructive"
+              disabled={busy}
+              onClick={async () => {
+                await changeModule(false);
+                setConfirmOpen(false);
+              }}
+            >
+              Conferma disinstallazione
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {progress ? (
         <div className="space-y-1 pt-3" aria-live="polite">
           <Progress value={progress.percent} aria-label="Avanzamento installazione Pokémon" />
@@ -78,7 +120,11 @@ export function PokemonSettings() {
           Modulo attivo. Puoi aprire il Pokédex dalla pagina del giorno.
         </p>
       ) : null}
-      {error ? <p role="alert" className="pt-2 text-xs text-destructive">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="pt-2 text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
     </section>
   );
 }

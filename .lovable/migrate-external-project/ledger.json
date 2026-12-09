@@ -1,0 +1,5 @@
+[
+ {"capability":"beta source and Pokémon module","source":"GitHub Mood-n-Task beta and pkmn","outcome":"imported and optimized without modifying main","status":"verified","next_action":"none"},
+ {"capability":"local collection and requested flows","source":"IndexedDB, localStorage and Cache API","outcome":"real install, starter, favorites reload, reward, regions and uninstall tested","status":"verified","next_action":"none"},
+ {"capability":"Cloudflare publication, PWA offline and external share/sync","source":"unchanged functions, wrangler.toml and PWA configuration","outcome":"preserved for user export workflow","status":"pending","next_action":"user exports, commits beta and verifies published Cloudflare app"}
+]

@@ -28,3 +28,8 @@
 - The Pokédex is a page (`/collezione`), opened from the bistable icon next to "Nuova attività" (`pokedex-frame-off.png`) and closed from the header icon (`pokedex-frame-on.png`); rarity/type labels and colors live in `src/features/pokemon/labels.ts`. Why: the user wants a dedicated tab, not a popup, with one source for Italian names and official type colors.
 - Pokémon inventory classification and sphere naming are centralized in catalog.ts; collectionGrid selects visible entries and density, while reward selection uses two weighted pools and stores all non-sphere items together. Why: collection, inventory and activity rewards must share classification without discarding legacy counts.
 - Every rule in this file states a "Why:". Why: agents must understand a constraint before changing it.
+
+- Pokémon favorites persist with collection state; regional grouping and favorite-first ordering stay in grid.ts, and canonical-form maps are built once per catalog. Why: all collection views share ordering and avoid repeated linear lookups.
+- Ball affinity math follows the pkmn source in ballAffinity.ts; the same contributor map weights activity draws and decrements one of each contributing ball, including duplicates. Why: the consumed balls must be exactly those contributing to the catch.
+- CaptureNotification queues activity rewards in DayView and coordinates both notices with one dismissal timer; CachedAssetImage deduplicates static frames and clears its memory cache on module removal. Why: rapid rewards remain visible without repeated image decoding or residual downloaded graphics.
+- Confirmation overlays render above ordinary dialogs. Why: confirmations opened inside Settings must remain visible and clickable.

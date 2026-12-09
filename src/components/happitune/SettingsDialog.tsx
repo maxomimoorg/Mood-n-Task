@@ -2,11 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
-import {
-  allDataQuery,
-  importCsv,
-  resetAllUserData,
-} from "@/lib/happitune/data";
+import { allDataQuery, importCsv, resetAllUserData } from "@/lib/happitune/data";
 import {
   buildCsvFromExport,
   downloadCsv,
@@ -202,7 +198,12 @@ export function SettingsDialog({
                       </div>
                     </div>
                     <div className="flex gap-2">
-                      <Button size="sm" className="flex-1" disabled={importing} onClick={confirmImport}>
+                      <Button
+                        size="sm"
+                        className="flex-1"
+                        disabled={importing}
+                        onClick={confirmImport}
+                      >
                         {progress
                           ? `Importazione ${progress.done}/${progress.total}…`
                           : importing
@@ -225,11 +226,11 @@ export function SettingsDialog({
                 ) : null}
               </div>
 
-              <PokemonSettings />
-
               <SyncSection />
 
               <ShareSection />
+
+              <PokemonSettings />
 
               <div className="rounded-xl border border-destructive/40 bg-card p-3">
                 <p className="text-xs uppercase tracking-wide text-destructive">Zona pericolosa</p>
@@ -280,9 +281,9 @@ export function SettingsDialog({
                 creativecommons.org/licenses/by-nc-sa/4.0/deed.it
               </a>
               . L&apos;utilizzo di quest&apos;opera deve essere in conformità con i termini della
-              licenza, che includono l&apos;obbligo di fornire attribuzione al titolare del copyright
-              originale, di non utilizzare l&apos;opera a scopo commerciale e di distribuire le
-              eventuali modifiche all&apos;opera originale sotto la stessa licenza.
+              licenza, che includono l&apos;obbligo di fornire attribuzione al titolare del
+              copyright originale, di non utilizzare l&apos;opera a scopo commerciale e di
+              distribuire le eventuali modifiche all&apos;opera originale sotto la stessa licenza.
             </p>
             <a
               href="https://maxomimo.org"

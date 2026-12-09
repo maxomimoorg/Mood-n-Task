@@ -13,7 +13,7 @@ import {
   readItemEntries,
   readItemEvolutions,
   readPokemonEntries,
-  sphereName,
+
   type BallEntry,
   type ItemEntry,
   type ItemEvolution,
@@ -121,7 +121,7 @@ export function PokemonCollection() {
   function inventoryInfoRows(entry: BallEntry | ItemEntry): [string, ReactNode][] {
     if (inventoryTab === "balls") {
       const affinity = ("affinity" in entry && entry.affinity) || BALL_AFFINITY[entry.id];
-      return affinity ? [["Cattura favorita", sphereName(affinity)]] : [];
+      return affinity ? [["Cattura favorita", affinity]] : [];
     }
     if (entry.id === "profs-letter") {
       const starters = REGIONS.flatMap((region) => region.starters.map(pokemonName));

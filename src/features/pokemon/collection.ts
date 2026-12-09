@@ -4,12 +4,14 @@ import {
 import {
   readBallEntries,
   readItemEntries,
-  sphereName,
+  readItemEvolutions,
   type ItemEntry,
+  type ItemEvolution,
   readPokemonEntries,
   type BallEntry,
   type PokemonEntry,
 } from "./catalog";
+import { consumedOnCatch, obtainablePokemon, xpForRarity } from "./progression";
 
 export const PKMN_COLLECTION_KEY = "pkmn_collection_v1";
 export const PKMN_COLLECTION_EVENT = "pkmn:collection-changed";
@@ -19,6 +21,9 @@ export interface CollectionState {
   pokemon: Record<string, number>;
   balls: Record<string, number>;
   items: Record<string, number>;
+  /** Cartuccia inserita (id oggetto) o null se lo slot è vuoto. */
+  activeCartridge: string | null;
+  xp: number;
 }
 
 export interface PokemonReward {
@@ -26,6 +31,8 @@ export interface PokemonReward {
   id: string;
   name: string;
   file: string;
+  xp: number;
+  duplicate: boolean;
 }
 
 export interface RewardInput {
@@ -35,6 +42,7 @@ export interface RewardInput {
   pokemon: PokemonEntry[];
   balls: BallEntry[];
   items?: ItemEntry[];
+  itemEvolutions?: ItemEvolution[];
   random?: () => number;
 }
 
@@ -44,7 +52,7 @@ export interface GrantResult {
 }
 
 export function emptyCollection(): CollectionState {
-  return { claims: {}, pokemon: {}, balls: {}, items: {} };
+  return { claims: {}, pokemon: {}, balls: {}, items: {}, activeCartridge: null, xp: 0 };
 }
 
 function counts(value: unknown): Record<string, number> {
@@ -66,7 +74,14 @@ export function parseCollection(raw: string | null): CollectionState {
         if (claimed === true) claims[key] = true;
       }
     }
-    return { claims, pokemon: counts(value.pokemon), balls: counts(value.balls), items: counts(value.items) };
+    return {
+      claims,
+      pokemon: counts(value.pokemon),
+      balls: counts(value.balls),
+      items: counts(value.items),
+      activeCartridge: typeof value.activeCartridge === "string" ? value.activeCartridge : null,
+      xp: typeof value.xp === "number" && Number.isFinite(value.xp) && value.xp > 0 ? Math.floor(value.xp) : 0,
+    };
   } catch {
     return emptyCollection();
   }
@@ -74,6 +89,11 @@ export function parseCollection(raw: string | null): CollectionState {
 
 export function readCollection(storage: Storage): CollectionState {
   return parseCollection(storage.getItem(PKMN_COLLECTION_KEY));
+}
+
+export function writeCollection(storage: Storage, state: CollectionState): void {
+  storage.setItem(PKMN_COLLECTION_KEY, JSON.stringify(state));
+  window.dispatchEvent(new Event(PKMN_COLLECTION_EVENT));
 }
 
 export function localDayKey(date = new Date()): string {
@@ -120,28 +140,44 @@ export function grantActivityReward(state: CollectionState, input: RewardInput):
     ...input.balls.map((entry) => ({ ...entry, kind: "ball" as const })),
     ...(input.items ?? []).map((entry) => ({ ...entry, dropRatePercent: entry.dropRatePercent ?? 0, kind: "item" as const })),
   ];
+  const pokemonPool = obtainablePokemon(input.pokemon, state, input.itemEvolutions ?? []);
   const preferOther = random() < 0.5;
-  const chooseOther = (preferOther && otherEntries.length > 0) || input.pokemon.length === 0;
+  // Senza cartuccia (o senza Pokémon estraibili) si ripiega su sfere e strumenti.
+  const chooseOther = otherEntries.length > 0 && (preferOther || pokemonPool.length === 0);
   const selected = chooseOther
     ? weightedPick(otherEntries, random)
-    : weightedPick(input.pokemon.map((entry) => ({ ...entry, kind: "pokemon" as const })), random);
+    : weightedPick(pokemonPool.map((entry) => ({ ...entry, kind: "pokemon" as const })), random);
   if (!selected) return noReward;
 
+  const duplicate = selected.kind === "pokemon" && (state.pokemon[selected.id] ?? 0) > 0;
+  const baseXp = xpForRarity(selected.rarityTier);
   const reward: PokemonReward = {
     kind: selected.kind,
     id: selected.id,
-    name: selected.kind === "ball" ? sphereName(selected.displayName) : selected.displayName,
+    name: selected.displayName,
     file: selected.file,
+    xp: duplicate ? baseXp * 2 : baseXp,
+    duplicate,
   };
   const next: CollectionState = {
     claims: { ...state.claims, [claim]: true },
     pokemon: { ...state.pokemon },
     balls: { ...state.balls },
     items: { ...state.items },
+    activeCartridge: state.activeCartridge,
+    xp: state.xp + reward.xp,
   };
   if (reward.kind === "ball") next.balls[reward.id] = (next.balls[reward.id] ?? 0) + 1;
   else if (reward.kind === "item") next.items[reward.id] = (next.items[reward.id] ?? 0) + 1;
-  else next.pokemon[reward.id] = (next.pokemon[reward.id] ?? 0) + 1;
+  else if (!duplicate) {
+    next.pokemon[reward.id] = 1;
+    const entry = input.pokemon.find((p) => p.id === reward.id);
+    for (const used of entry ? consumedOnCatch(entry, input.itemEvolutions ?? []) : []) {
+      const left = (next.items[used] ?? 0) - 1;
+      if (left > 0) next.items[used] = left;
+      else delete next.items[used];
+    }
+  }
   return { state: next, reward };
 }
 
@@ -158,10 +194,10 @@ export function awardActivityReward(day: string, activityId: string): PokemonRew
       pokemon: readPokemonEntries(storage),
       balls: readBallEntries(storage),
       items: readItemEntries(storage),
+      itemEvolutions: readItemEvolutions(storage),
     });
     if (!result.reward) return null;
-    storage.setItem(PKMN_COLLECTION_KEY, JSON.stringify(result.state));
-    window.dispatchEvent(new Event(PKMN_COLLECTION_EVENT));
+    writeCollection(storage, result.state);
     return result.reward;
   } catch {
     // Un problema del gioco non deve mai impedire il salvataggio di un'attività.

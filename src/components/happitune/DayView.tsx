@@ -145,7 +145,7 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
           setFlag("local", PKMN_POKEDEX_ALERT_KEY, true);
           setPokedexMode("alert");
           toast.success("Nuova ricompensa!", {
-            description: reward.name,
+            description: `${reward.name}${reward.duplicate ? " (già posseduto)" : ""} · +${reward.xp} XP`,
             icon: (
               <CachedAssetImage
                 src={reward.kind === "ball" ? ballImageUrl(reward) : reward.kind === "item" ? itemImageUrl(reward) : pokemonImageUrl(reward)}

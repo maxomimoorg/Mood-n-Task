@@ -30,7 +30,7 @@ const pokemon: PokemonEntry[] = [{
 
 const balls: BallEntry[] = [{
   id: "poke-ball",
-  name: "Poké Sfera",
+  name: "Poké Ball",
   displayName: "Poké Ball",
   file: "poke-ball.png",
   rarityTier: "common",
@@ -55,7 +55,7 @@ describe("ricompense della Collezione Pokémon", () => {
     expect(result.reward).toEqual({
       kind: "ball",
       id: "poke-ball",
-      name: "Poké Sfera",
+      name: "Poké Ball",
       file: "poke-ball.png",
     });
     expect(result.state.balls["poke-ball"]).toBe(1);

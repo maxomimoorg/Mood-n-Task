@@ -25,6 +25,10 @@ export interface PokemonEntry {
   kinship: PokemonKinship;
   /** Tipi elementali in inglese (es. "grass"), nell'ordine del catalogo. */
   types: string[];
+  /** Generazione di debutto; se manca si ricava dal numero del Pokédex. */
+  generation?: number;
+  /** Starter ufficiale della regione (solo forma base). */
+  isStarter?: boolean;
 }
 
 export interface BallEntry {
@@ -92,6 +96,8 @@ type RawCatalogEntry = {
   baseLineId?: unknown;
   kinship?: unknown;
   types?: unknown;
+  generation?: unknown;
+  isStarter?: unknown;
 };
 
 type RawItemEvolution = {
@@ -142,6 +148,8 @@ export function parsePokemonEntries(raw: string | null): PokemonEntry[] {
       types: Array.isArray(row.types)
         ? row.types.filter((t): t is string => typeof t === "string" && t.length > 0)
         : [],
+      ...(number(row.generation) > 0 ? { generation: number(row.generation) } : {}),
+      ...(typeof row.isStarter === "boolean" ? { isStarter: row.isStarter } : {}),
     }];
   });
 }
@@ -156,7 +164,7 @@ export function parseBallEntries(raw: string | null): BallEntry[] {
     return [{
       id,
       name,
-      displayName: sphereName(text(row.displayNameIt) || name),
+      displayName: ballName(id, text(row.displayName) || name),
       file,
       rarityTier: text(row.rarityTier),
       dropRatePercent: Math.max(0, number(row.dropRatePercent)),
@@ -231,9 +239,50 @@ export function itemImageUrl(entry: Pick<ItemEntry, "file">): string {
   return `${PKMN_ASSETS_BASE_URL}item-icons/${entry.file}`;
 }
 
-/** Terminologia italiana condivisa anche dalle ricompense. */
-export function sphereName(name: string): string {
-  return name.replace(/balls/gi, "Sfere").replace(/ball/gi, "Sfera");
+/** Nomi originali delle sfere (validi anche in italiano); "sfera" resta il termine generico. */
+export const BALL_NAMES: Record<string, string> = {
+  "poke-ball": "Poké Ball",
+  "great-ball": "Great Ball",
+  "ultra-ball": "Ultra Ball",
+  "master-ball": "Master Ball",
+  "premier-ball": "Premier Ball",
+  "net-ball": "Net Ball",
+  "dive-ball": "Dive Ball",
+  "dusk-ball": "Dusk Ball",
+  "safari-ball": "Safari Ball",
+  "sport-ball": "Sport Ball",
+  "fast-ball": "Fast Ball",
+  "heavy-ball": "Heavy Ball",
+  "moon-ball": "Moon Ball",
+  "level-ball": "Level Ball",
+  "love-ball": "Love Ball",
+  "lure-ball": "Lure Ball",
+  "friend-ball": "Friend Ball",
+  "nest-ball": "Nest Ball",
+  "quick-ball": "Quick Ball",
+  "timer-ball": "Timer Ball",
+  "repeat-ball": "Repeat Ball",
+  "luxury-ball": "Luxury Ball",
+  "heal-ball": "Heal Ball",
+  "dream-ball": "Dream Ball",
+  "beast-ball": "Beast Ball",
+  "cherish-ball": "Cherish Ball",
+  "park-ball": "Park Ball",
+  "strange-ball": "Strange Ball",
+  "lapoke-ball": "Poké Ball (Hisui)",
+  "lagreat-ball": "Great Ball (Hisui)",
+  "laultra-ball": "Ultra Ball (Hisui)",
+  "laheavy-ball": "Heavy Ball (Hisui)",
+  "laleaden-ball": "Leaden Ball",
+  "lagigaton-ball": "Gigaton Ball",
+  "lafeather-ball": "Feather Ball",
+  "lawing-ball": "Wing Ball",
+  "lajet-ball": "Jet Ball",
+  "laorigin-ball": "Origin Ball",
+};
+
+export function ballName(id: string, fallback = id): string {
+  return BALL_NAMES[id] ?? fallback;
 }
 
 export function isCartridge(entry: ItemEntry): boolean {

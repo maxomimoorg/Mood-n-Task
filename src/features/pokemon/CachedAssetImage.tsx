@@ -9,10 +9,13 @@ export function CachedAssetImage({
   src,
   alt,
   className = "",
+  still = false,
 }: {
   src: string;
   alt: string;
   className?: string;
+  /** Mostra solo il primo frame (sprite statico). */
+  still?: boolean;
 }) {
   const host = useRef<HTMLSpanElement>(null);
   const [nearViewport, setNearViewport] = useState(false);
@@ -43,7 +46,35 @@ export function CachedAssetImage({
     let current = true;
     let objectUrl: string | null = null;
 
+    async function firstFrame(blob: Blob): Promise<string | null> {
+      try {
+        // createImageBitmap decodifica sempre il primo frame delle immagini animate.
+        const bitmap = await createImageBitmap(blob);
+        const canvas = document.createElement("canvas");
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        canvas.getContext("2d")?.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        return canvas.toDataURL("image/png");
+      } catch {
+        return null;
+      }
+    }
+
     async function resolveAsset() {
+      if (still) {
+        try {
+          const cache = await caches.open(PKMN_CACHE_NAME).catch(() => null);
+          const response = (await cache?.match(src)) ?? (await fetch(src));
+          const frame = response.ok ? await firstFrame(await response.blob()) : null;
+          if (frame) {
+            if (current) setResolved(frame);
+            return;
+          }
+        } catch {
+          // Ripiega sull'immagine normale.
+        }
+      }
       try {
         const cache = await caches.open(PKMN_CACHE_NAME);
         const cached = await cache.match(src);
@@ -64,7 +95,7 @@ export function CachedAssetImage({
       current = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [nearViewport, src]);
+  }, [nearViewport, src, still]);
 
   return (
     <span ref={host} className={`inline-flex items-center justify-center ${className}`}>

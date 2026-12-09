@@ -1,5 +1,27 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, Search } from "lucide-react";
+import { ArrowDown, BarChart3, Lock, RotateCcw, Search } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { CartridgeSlot } from "./CartridgeSlot";
+import { StarterOnboarding } from "./StarterOnboarding";
+import {
+  assignedXpFor,
+  assignXp,
+  lockReasons,
+  pokemonGeneration,
+  refundXp,
+  setActiveCartridge,
+  startAdventure,
+  xpCostForRarity,
+  xpProgress,
+  RARITY_ORDER,
+  type LockReason,
+} from "./progression";
 import { Button } from "@/components/ui/button";
 import { CachedAssetImage } from "./CachedAssetImage";
 import { collectionGrid } from "./grid";
@@ -32,6 +54,7 @@ import {
   emptyCollection,
   PKMN_COLLECTION_EVENT,
   readCollection,
+  writeCollection,
   type CollectionState,
 } from "./collection";
 
@@ -44,6 +67,13 @@ export function PokemonCollection() {
   const [items, setItems] = useState<ItemEntry[]>([]);
   const [itemEvolutions, setItemEvolutions] = useState<ItemEvolution[]>([]);
   const [collection, setCollection] = useState<CollectionState>(emptyCollection);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const onboardingChecked = useRef(false);
+  const update = (change: (state: CollectionState) => CollectionState) => {
+    const storage = window.localStorage;
+    writeCollection(storage, change(readCollection(storage)));
+  };
 
   useEffect(() => {
     const refresh = () => {
@@ -58,6 +88,16 @@ export function PokemonCollection() {
     window.addEventListener(PKMN_COLLECTION_EVENT, refresh);
     return () => window.removeEventListener(PKMN_COLLECTION_EVENT, refresh);
   }, []);
+
+  // Primo avvio: collezione vuota → benvenuto del Professore.
+  useEffect(() => {
+    if (onboardingChecked.current || pokemon.length === 0) return;
+    onboardingChecked.current = true;
+    if (Object.keys(collection.pokemon).length === 0) setOnboardingOpen(true);
+  }, [pokemon, collection]);
+
+  const locksFor = (entry: PokemonEntry): LockReason[] =>
+    lockReasons(entry, collection, pokemon, itemEvolutions);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("it");
@@ -157,22 +197,35 @@ export function PokemonCollection() {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted-foreground md:text-lg">
-        {uniquePokemon}/{pokemon.length} specie e forme trovate · {totalBalls} Sfere nello zaino
+      <div className="flex items-stretch gap-2">
+        <CartridgeSlot
+          activeId={collection.activeCartridge}
+          owned={collection.items}
+          items={items}
+          onChange={(id) => update((state) => setActiveCartridge(state, id))}
+        />
+        <div className="flex shrink-0 flex-col justify-center rounded-lg border border-border bg-card px-2 py-1 text-right">
+          <span className="text-[10px] uppercase leading-none tracking-wide text-muted-foreground">XP liberi</span>
+          <span className="text-sm font-semibold leading-tight text-foreground" data-testid="free-xp">{collection.xp}</span>
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground md:text-sm">
+        {uniquePokemon}/{pokemon.length} specie e forme · {totalBalls} Sfere
       </p>
 
         <label className="flex items-center justify-between gap-3 text-sm">
           Mostra non ottenuti
           <Switch checked={showUnowned} onCheckedChange={setShowUnowned} aria-label="Mostra non ottenuti" />
         </label>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-4 gap-1 sm:gap-2">
             {([ ["pokemon", "Pokémon"], ["balls", "Sfere"], ["items", "Oggetti"], ["cartridges", "Cartucce"] ] as const).map(([key, label]) => (
-              <Button key={key} variant={inventoryTab === key ? "default" : "outline"} aria-pressed={inventoryTab === key} onClick={() => setInventoryTab(key)}>{label}</Button>
+              <Button key={key} size="sm" variant={inventoryTab === key ? "default" : "outline"} aria-pressed={inventoryTab === key} onClick={() => setInventoryTab(key)} className="h-8 min-w-0 px-1 text-xs sm:h-9 sm:px-3 sm:text-sm">{label}</Button>
             ))}
         </div>
         {inventoryTab === "pokemon" ? (
           <>
-            <label className="relative block">
+            <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,1fr)] gap-2">
+            <label className="relative block min-w-0">
               <span className="sr-only">Cerca nel Pokédex</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
@@ -182,6 +235,10 @@ export function PokemonCollection() {
                 className="w-full rounded-lg border border-input bg-background py-2 pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </label>
+            <Button variant="outline" className="h-auto min-w-0" aria-label="Statistiche" onClick={() => setStatsOpen(true)}>
+              <BarChart3 className="h-4 w-4" aria-hidden="true" />
+            </Button>
+            </div>
             <div className="rounded-lg border border-border bg-background p-2">
               {uniquePokemon === 0 ? (
                 <p className="mb-2 rounded-lg bg-card p-3 text-sm text-muted-foreground">
@@ -191,6 +248,7 @@ export function PokemonCollection() {
               <SpriteGrid columns={pokemonGrid.columns}>
                 {filtered.map((entry) => {
                   const owned = (collection.pokemon[entry.id] ?? 0) > 0;
+                  const locked = !owned && locksFor(entry).length > 0;
                   const label = owned
                     ? `${entry.displayName}, n. ${dexLabel(entry.dexNumber)}`
                     : `Pokémon non ancora trovato, n. ${dexLabel(entry.dexNumber)}`;
@@ -201,6 +259,7 @@ export function PokemonCollection() {
                       label={label}
                       owned={owned}
                       dimClass="opacity-20 grayscale"
+                      locked={locked}
                       onOpen={(trigger) => openDetail(trigger, pokemonDetail(entry))}
                     />
                   );
@@ -252,12 +311,121 @@ export function PokemonCollection() {
             detail={detail}
             evolutionLine={evolutionLine}
             ownedPokemon={collection.pokemon}
+            xpPanel={detail.pokemon && !detail.owned ? {
+              free: collection.xp,
+              assigned: assignedXpFor(collection, detail.pokemon.id),
+              cost: xpCostForRarity(detail.pokemon.rarityTier),
+              progress: xpProgress(collection, detail.pokemon.id, detail.pokemon.rarityTier),
+              onAssign: (amount) => {
+                const target = detail.pokemon;
+                if (target) update((state) => assignXp(state, target, amount));
+              },
+              onRefund: () => {
+                const target = detail.pokemon;
+                if (target) update((state) => refundXp(state, target.id));
+              },
+            } : null}
             onSelectPokemon={(entry) => setDetail(pokemonDetail(entry))}
             onClose={closeDetail}
           />
         ) : null}
+
+        <StarterOnboarding
+          open={onboardingOpen}
+          pokemon={pokemon}
+          onStart={(regionId, starterId) => update((state) => startAdventure(state, regionId, starterId))}
+          onClose={() => setOnboardingOpen(false)}
+        />
+        <StatsDialog
+          open={statsOpen}
+          onOpenChange={setStatsOpen}
+          pokemon={pokemon}
+          owned={collection.pokemon}
+          totalBalls={totalBalls}
+          xp={collection.xp}
+        />
     </div>
   );
+}
+
+function StatBar({ label, owned, total }: { label: ReactNode; owned: number; total: number }) {
+  const pct = total > 0 ? Math.round((owned / total) * 100) : 0;
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 text-xs">
+      <span className="min-w-0 truncate text-foreground">{label}</span>
+      <span className="text-muted-foreground">{owned}/{total}</span>
+      <span className="col-span-2 h-1.5 overflow-hidden rounded-full bg-muted">
+        <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+      </span>
+    </li>
+  );
+}
+
+function StatsDialog({
+  open,
+  onOpenChange,
+  pokemon,
+  owned,
+  totalBalls,
+  xp,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  pokemon: PokemonEntry[];
+  owned: Record<string, number>;
+  totalBalls: number;
+  xp: number;
+}) {
+  const has = (entry: PokemonEntry) => (owned[entry.id] ?? 0) > 0;
+  const count = (list: PokemonEntry[]) => list.filter(has).length;
+  const types = [...new Set(pokemon.flatMap((entry) => entry.types))];
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] max-w-sm overflow-y-auto p-4 sm:p-5">
+        <DialogHeader>
+          <DialogTitle>Statistiche</DialogTitle>
+          <DialogDescription>{totalBalls} Sfere nello zaino · {xp} XP liberi</DialogDescription>
+        </DialogHeader>
+        <ul className="space-y-2"><StatBar label="Totale" owned={count(pokemon)} total={pokemon.length} /></ul>
+        <section>
+          <h4 className="mb-1 text-xs font-semibold text-muted-foreground">Per regione</h4>
+          <ul className="space-y-2">
+            {REGIONS.map((region) => {
+              const list = pokemon.filter((entry) => pokemonGeneration(entry) === region.generation);
+              return <StatBar key={region.id} label={`${region.nameIt} · Gen ${region.generation}`} owned={count(list)} total={list.length} />;
+            })}
+          </ul>
+        </section>
+        <section>
+          <h4 className="mb-1 text-xs font-semibold text-muted-foreground">Per rarità</h4>
+          <ul className="space-y-2">
+            {RARITY_ORDER.map((tier) => {
+              const list = pokemon.filter((entry) => entry.rarityTier === tier);
+              return <StatBar key={tier} label={rarityStyle(tier).label} owned={count(list)} total={list.length} />;
+            })}
+          </ul>
+        </section>
+        <section>
+          <h4 className="mb-1 text-xs font-semibold text-muted-foreground">Per tipo</h4>
+          <ul className="space-y-2">
+            {types.map((type) => {
+              const list = pokemon.filter((entry) => entry.types.includes(type));
+              return <StatBar key={type} label={typeStyle(type).label} owned={count(list)} total={list.length} />;
+            })}
+          </ul>
+        </section>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface XpPanel {
+  free: number;
+  assigned: number;
+  cost: number;
+  progress: number;
+  onAssign: (amount: number) => void;
+  onRefund: () => void;
 }
 
 interface SpriteDetail {
@@ -309,24 +477,32 @@ function SpriteCell({
   label,
   owned,
   dimClass,
+  locked = false,
   onOpen,
 }: {
   src: string;
   label: string;
   owned: boolean;
   dimClass: string;
+  locked?: boolean;
   onOpen: (trigger: HTMLButtonElement) => void;
 }) {
   return (
     <button
       type="button"
-      aria-label={label}
+      aria-label={locked ? `${label}, non ottenibile` : label}
       title={label}
+      data-locked={locked ? "true" : undefined}
       onClick={(event) => onOpen(event.currentTarget)}
-      className="block aspect-square w-full min-w-0 appearance-none border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="relative block aspect-square w-full min-w-0 appearance-none border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-ring"
       style={{ contentVisibility: "auto", containIntrinsicSize: "64px" }}
     >
-      <CachedAssetImage src={src} alt={label} className={`h-full w-full ${owned ? "" : dimClass}`} />
+      <CachedAssetImage src={src} alt={label} still={locked} className={`h-full w-full ${owned || locked ? "" : dimClass}`} />
+      {locked ? (
+        <span className="absolute inset-0 grid place-items-center bg-black/99">
+          <Lock className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -395,12 +571,14 @@ function SpriteLightbox({
   detail,
   evolutionLine,
   ownedPokemon,
+  xpPanel,
   onSelectPokemon,
   onClose,
 }: {
   detail: SpriteDetail;
   evolutionLine: EvolutionStage[];
   ownedPokemon: Record<string, number>;
+  xpPanel: XpPanel | null;
   onSelectPokemon: (entry: PokemonEntry) => void;
   onClose: () => void;
 }) {
@@ -449,6 +627,49 @@ function SpriteLightbox({
             </div>
           ))}
         </dl>
+
+        {xpPanel ? (
+          <section
+            className="w-full max-w-xs cursor-default rounded-lg border border-border bg-card p-3"
+            aria-label="Investi XP"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-foreground">XP investiti</span>
+              <span className="text-muted-foreground" data-testid="xp-progress">
+                {xpPanel.assigned}/{xpPanel.cost} · {Math.round(xpPanel.progress * 100)}%
+              </span>
+            </div>
+            <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(xpPanel.progress * 100)} aria-label="Probabilità garantita">
+              <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${xpPanel.progress * 100}%` }} />
+            </div>
+            <div className="mt-2 grid grid-cols-[1fr_1fr_1fr_auto] gap-1">
+              {[1, 10, 100].map((amount) => (
+                <Button
+                  key={amount}
+                  size="sm"
+                  variant="secondary"
+                  className="h-7 px-1 text-xs"
+                  disabled={xpPanel.free < amount || xpPanel.progress >= 1}
+                  onClick={() => xpPanel.onAssign(amount)}
+                >
+                  +{amount} XP
+                </Button>
+              ))}
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2"
+                aria-label="Restituisci XP"
+                disabled={xpPanel.assigned === 0}
+                onClick={xpPanel.onRefund}
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </div>
+            <p className="mt-1 text-[11px] text-muted-foreground">Saldo: {xpPanel.free} XP. Al 100% l'estrazione lo garantisce.</p>
+          </section>
+        ) : null}
 
         {detail.pokemon && evolutionLine.length > 0 ? (
           <section className="w-full max-w-md border-t border-border pt-4" aria-labelledby="evolution-line-title">

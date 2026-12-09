@@ -9,6 +9,10 @@ export interface ProgressionState {
   pokemon: Record<string, number>;
   items: Record<string, number>;
   activeCartridge: string | null;
+  /** Saldo di XP liberi da investire. */
+  xp?: number;
+  /** XP investiti per collezionabile non ancora posseduto. */
+  assignedXp?: Record<string, number>;
 }
 
 export type LockReason = "cartridge" | "lineage" | "item" | "letter";
@@ -120,7 +124,9 @@ export function startAdventure<T extends ProgressionState>(state: T, regionId: s
   if (!startersForRegion(regionId).includes(starterId)) return state;
   const cartridge = cartridgeId(regionId);
   const items = { ...state.items, [cartridge]: Math.max(1, state.items[cartridge] ?? 0) };
-  delete items[PROFS_LETTER_ID];
+  const letters = (items[PROFS_LETTER_ID] ?? 0) - 1;
+  if (letters > 0) items[PROFS_LETTER_ID] = letters;
+  else delete items[PROFS_LETTER_ID];
   return { ...state, pokemon: { [starterId]: 1 }, items, activeCartridge: cartridge };
 }
 
@@ -128,4 +134,58 @@ export function startAdventure<T extends ProgressionState>(state: T, regionId: s
 export function setActiveCartridge<T extends ProgressionState>(state: T, id: string | null): T {
   if (id !== null && ((state.items[id] ?? 0) < 1 || !regionForCartridge(id))) return state;
   return { ...state, activeCartridge: id };
+}
+
+/** XP necessari per portare un collezionabile al 100%: (indice rarità + 1) × 100. */
+export function xpCostForRarity(tier: string | undefined): number {
+  return xpForRarity(tier) * 100;
+}
+
+export function assignedXpFor(state: ProgressionState, id: string): number {
+  return state.assignedXp?.[id] ?? 0;
+}
+
+/** Avanzamento 0–1 verso l'ottenimento garantito. */
+export function xpProgress(state: ProgressionState, id: string, tier: string | undefined): number {
+  return Math.min(1, assignedXpFor(state, id) / xpCostForRarity(tier));
+}
+
+/** Investe `amount` XP liberi; rifiuta se il saldo non basta, se già posseduto o già al 100%. */
+export function assignXp<T extends ProgressionState>(
+  state: T,
+  target: { id: string; rarityTier?: string; kind?: "pokemon" | "ball" | "item" },
+  amount: number,
+): T {
+  const free = state.xp ?? 0;
+  const owned = target.kind === "ball" || target.kind === "item" ? 0 : state.pokemon[target.id] ?? 0;
+  const current = assignedXpFor(state, target.id);
+  const missing = xpCostForRarity(target.rarityTier) - current;
+  if (!Number.isInteger(amount) || amount <= 0 || owned > 0 || missing <= 0 || free < amount) return state;
+  const spent = Math.min(amount, missing);
+  return { ...state, xp: free - spent, assignedXp: { ...state.assignedXp, [target.id]: current + spent } };
+}
+
+/** Restituisce al saldo gli XP investiti su un collezionabile. */
+export function refundXp<T extends ProgressionState>(state: T, id: string): T {
+  const current = assignedXpFor(state, id);
+  if (current <= 0) return state;
+  const assignedXp = { ...state.assignedXp };
+  delete assignedXp[id];
+  return { ...state, xp: (state.xp ?? 0) + current, assignedXp };
+}
+
+/** Peso di estrazione: base + percentuale investita × peso totale del gruppo. */
+export function boostedWeight(base: number, progress: number, groupTotal: number): number {
+  return Math.max(0, base) + Math.min(1, Math.max(0, progress)) * Math.max(groupTotal, 1);
+}
+
+/** Sfera consumata alla cattura: Poké Ball se presente, altrimenti la più numerosa. */
+export function ballForCatch(balls: Record<string, number>): string | null {
+  if ((balls["poke-ball"] ?? 0) > 0) return "poke-ball";
+  let best: string | null = null;
+  let max = 0;
+  for (const [id, count] of Object.entries(balls)) {
+    if (count > max) { best = id; max = count; }
+  }
+  return best;
 }

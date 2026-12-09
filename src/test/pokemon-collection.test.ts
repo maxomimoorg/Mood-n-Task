@@ -37,6 +37,14 @@ const balls: BallEntry[] = [{
   dropRatePercent: 100,
 }];
 
+function withKanto() {
+  return {
+    ...emptyCollection(),
+    items: { "cartridge-kanto": 1, "profs-letter": 1 },
+    activeCartridge: "cartridge-kanto",
+  };
+}
+
 function sequence(values: number[]): () => number {
   let index = 0;
   return () => values[Math.min(index++, values.length - 1)] ?? 0;
@@ -57,18 +65,36 @@ describe("ricompense della Collezione Pokémon", () => {
       id: "poke-ball",
       name: "Poké Ball",
       file: "poke-ball.png",
+      xp: 1,
+      duplicate: false,
     });
+    expect(result.state.xp).toBe(1);
     expect(result.state.balls["poke-ball"]).toBe(1);
   });
 
   it("eroga un Pokémon quando la scelta casuale cade nel gruppo Pokémon", () => {
-    const result = grantActivityReward(emptyCollection(), {
+    const result = grantActivityReward(withKanto(), {
       ...input("2026-12-09"),
       random: sequence([0.9, 0]),
     });
     expect(result.reward?.kind).toBe("pokemon");
     expect(result.reward?.id).toBe("bulbasaur");
+    expect(result.reward?.xp).toBe(3);
+    expect(result.reward?.duplicate).toBe(false);
     expect(result.state.pokemon["bulbasaur"]).toBe(1);
+  });
+
+  it("raddoppia gli XP per un Pokémon già posseduto", () => {
+    const state = { ...withKanto(), pokemon: { bulbasaur: 1 } };
+    const result = grantActivityReward(state, { ...input("2026-12-09"), random: sequence([0.9, 0]) });
+    expect(result.reward?.duplicate).toBe(true);
+    expect(result.reward?.xp).toBe(6);
+    expect(result.state.pokemon["bulbasaur"]).toBe(1);
+  });
+
+  it("senza cartuccia attiva non estrae Pokémon", () => {
+    const result = grantActivityReward(emptyCollection(), { ...input("2026-12-09"), random: sequence([0.9, 0]) });
+    expect(result.reward?.kind).toBe("ball");
   });
 
   it("accetta soltanto oggi o ieri", () => {

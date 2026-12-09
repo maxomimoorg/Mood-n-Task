@@ -2,6 +2,13 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
+## 2026-12-09 — XP investibili, onboarding e nuova /collezione
+- Saldo di XP liberi investibili (+1, +10, +100, con rimborso) sui Pokémon non posseduti; soglia per il 100% pari a (indice rarità + 1) × 100 XP; al 100% l'estrazione lo garantisce, altrimenti il peso cresce in proporzione.
+- Alla cattura si consumano gli XP investiti, 1 Sfera (Poké Ball o la più numerosa), lo strumento evolutivo e, per gli starter, la Lettera del Professore.
+- Benvenuto del Professore automatico con collezione vuota; slot Cartuccia attiva e saldo XP in cima a /collezione.
+- Pokémon non ottenibili oscurati con lucchetto e sprite statico; pulsante Statistiche accanto alla ricerca; schede compatte su mobile.
+- Nuovi test in `pokemon-xp.test.ts`, test delle ricompense aggiornati.
+
 ## 2026-12-09 — Segnale del Pokédex e schede informative
 - L'icona del Pokédex sfarfalla come un'onda quadra: si accende al primo ingresso in Umore e attività dopo l'installazione e all'apertura del Pokédex, si spegne al ritorno su Umore e attività.
 - Dopo una ricompensa l'icona si accende e continua a lampeggiare (1 s spenta, 0,3 s accesa) finché non si apre il Pokédex.

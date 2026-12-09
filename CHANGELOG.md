@@ -2,6 +2,11 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
+## 2026-12-09 — Griglia Pokédex e lightbox
+- Collezione e Inventario mostrano solo gli sprite, senza riquadri né etichette, in una griglia compatta che passa da 3 a 9 colonne in base a quanti elementi della scheda sono posseduti (`getGridColumns`).
+- Toccando uno sprite si apre una lightbox scura con lo sprite grande e i dettagli (numero, nome, rarità, probabilità, quantità); si chiude al tocco successivo.
+- Aggiunti i test su `getGridColumns`.
+
 ## 2026-12-09 — Modalità Collezione Pokémon
 - Nuovo modulo opzionale scaricato on-demand dalla release GitHub v1.0.0 tramite endpoint locale anti-CORS, con verifica sha256, avanzamento e circa 2,7 MB di icone e cataloghi.
 - Completando un'attività di oggi o di ieri si riceve un Pokémon o una Ball; ogni attività concede al massimo una ricompensa al giorno, anche se viene annullata e completata di nuovo.

@@ -68,7 +68,7 @@ export function CachedAssetImage({
 
   return (
     <span ref={host} className={`inline-flex items-center justify-center ${className}`}>
-      {resolved ? <img src={resolved} alt={alt} className="h-full w-full object-contain" /> : null}
+      {resolved ? <img src={resolved} alt={alt} loading="lazy" decoding="async" draggable={false} className="h-full w-full object-contain" /> : null}
     </span>
   );
 }

@@ -7,24 +7,22 @@
 >
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
-
-## What Lovable manages
-
-Rules outside this block are the project's own. Change the pieces below in
-Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
-connected, `send_message` asks Lovable to do it; otherwise ask the user to
-use the editor.
-
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
-- **Generated files.** Do not edit a file whose header says it is automatically
-  generated.
-- **AI gateway.** Keep model calls on Lovable's gateway, and keep
-  `LOVABLE_API_KEY` out of browser code.
-- **Connectors.** Lovable provides native connectors. `list_connectors` shows
-  which are enabled; `add_connector` only returns the dashboard link. When a
-  connector is enabled, calls go through the connector gateway and need
-  `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
-  own key and store it in Secrets.
-- **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Architecture rules
+- Mood is stored as a 0–100 percentage; all mood colors go through `moodColor`/`scaleColor` (stops in `MOOD_STOPS`), emoji via `moodEmoji`, battery cells via `batteryCells`; old 1–7 levels are converted once per device in `migrateMoodScale` (flag `MOOD_SCALE_KEY`) and on CSV import of `X/7` files. Why: one shared path keeps every view consistent and removes old/new scale ambiguity.
+- Every meaningful change is logged in `CHANGELOG.md` (newest first). Why: the user wants a lasting history of what was done.
+- User data is local-first in IndexedDB via Dexie (`src/lib/happitune/store.ts`), loaded into an in-memory cache by `initDb()` before reads; writes persist only changed rows in one transaction. Why: no 5 MB localStorage limit, no UI-blocking JSON writes.
+- Pure domain logic (CSV parsing/import, calendar, charts math) lives in `src/lib/happitune/*.ts` without React; components only render. Why: testable with Vitest (`src/test/happitune.test.ts`).
+- CSV parsing must stay RFC 4180 compliant (`parseCsvRecords`); notes may contain newlines. Why: backups must round-trip.
+- No Supabase/Cloud: share/sync handlers live in `functions/api/*.js` (Workers KV) and are also served via `src/routes/api/*.ts`, because Cloudflare Pages ignores `functions/` when Nitro emits `_worker.js`; the PWA `outDir` follows CF_PAGES (`dist` on Pages, `dist/client` elsewhere). Why: the app is fully local by design and the deployed layout differs from the sandbox.
+- Long lists (calendar) are virtualized with `@tanstack/react-virtual`; never measure the DOM on scroll. Why: smooth scrolling with years of history.
+- Multi-device sync (`functions/api/sync.js`, `src/lib/happitune/sync*.ts`) is end-to-end encrypted: keys are derived on-device from the user's sync code (HKDF → id, auth, AES-GCM); the server stores only ciphertext + version (optimistic concurrency). Conflicts resolve per row key, last-write-wins via `syncMeta` timestamps and tombstones stamped centrally in `writeDb`. Why: privacy and no lost/resurrected rows.
+- App icons (`public/icon-*.png`, `favicon.png`) are also embedded in `src/lib/happitune/icons.generated.ts` and served by `src/routes/*[.]png.ts`; regenerate both when the logo changes. Why: the published Cloudflare build was missing the PNG files and Chrome refuses to install a PWA without its icons.
+- Unsynced local edits are kept in a persistent Dexie `syncQueue` (key → t, base); on sync, a queued row whose remote time differs from `base` is a conflict resolved in `sync-conflicts.ts` (notes merged, edit beats delete, discarded versions archived in `syncConflicts`). Why: offline edits survive restarts and concurrent edits are never silently lost.
+- `initDb()` never treats a failed read as a first launch: reads retry (300 ms, 1 s, 8 s open timeout), then `storageStatus` becomes `failed`/`unavailable`/`closed` and `writeDb`, `applySyncedState`, `ackSyncQueue`, `archiveConflicts` and `runSync` refuse to write. Why: an empty in-memory cache must never overwrite real rows locally or on the sync server (pattern from QuestionAR `loadState`).
+- The UI goes read-only (`SessionProvider readOnly`) with `StorageBanner` whenever storage is not `ready`. Why: users must see that edits are paused instead of losing them silently.
+- Dexie `versionchange` closes the connection and sets status `closed`. Why: another tab upgrading the schema must not stay blocked, and this tab's cache may be stale.
+- Diagnostics (`src/lib/diagnostics/`) open with 5 quick taps on the Today title; write probes use the throw-away `moodtask-diagnostics` DB and the report holds only normalized codes and counts (`redact.ts`). Why: offline support without ever exporting user data.
+- The optional Pokémon collection lives under `src/features/pokemon/`: release files are installed on demand into Cache API/localStorage, reward logic stays pure and tested, and images use `CachedAssetImage` because preview does not register the service worker. Why: the core local-first app must remain independent from the module while rewards and offline icons behave consistently.
+- Every rule in this file states a "Why:". Why: agents must understand a constraint before changing it.

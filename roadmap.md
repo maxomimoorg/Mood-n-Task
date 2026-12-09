@@ -1,4 +1,7 @@
 # Tasks
+- [ ] Keep enlarged Pokémon and item sprites pixel-sharp in the grid and lightbox.
+- [ ] Show evolutionary lines and required evolution items in the Pokédex lightbox.
+- [ ] Add evolution tests, update CHANGELOG.md, verify the preview and commit the changes.
 - [x] Repair the Pokémon asset service-worker listener and anti-CORS download endpoint.
 - [x] Add the on-demand Pokémon module switch and installation progress to Settings.
 - [x] Grant at most one Pokémon/Ball reward per activity per day, only for today or yesterday.

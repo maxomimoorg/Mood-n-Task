@@ -4,6 +4,14 @@ import {
   PKMN_ITEMS_KEY,
 } from "./pokemonInstaller";
 
+export interface PokemonKinship {
+  stage: string;
+  rank: number;
+  isMega: boolean;
+  isGigamax: boolean;
+  isAlternativeForm: boolean;
+}
+
 export interface PokemonEntry {
   id: string;
   name: string;
@@ -12,6 +20,9 @@ export interface PokemonEntry {
   file: string;
   rarityTier: string;
   dropRatePercent: number;
+  evolvesFromId: string | null;
+  baseLineId: string;
+  kinship: PokemonKinship;
 }
 
 export interface BallEntry {
@@ -23,6 +34,20 @@ export interface BallEntry {
   dropRatePercent: number;
 }
 
+export interface ItemEntry {
+  id: string;
+  name: string;
+  displayName: string;
+  file: string;
+  category: string;
+}
+
+export interface ItemEvolution {
+  from: string;
+  item: string;
+  to: string;
+}
+
 function text(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
@@ -30,6 +55,18 @@ function text(value: unknown): string {
 function number(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
+
+function boolean(value: unknown): boolean {
+  return value === true;
+}
+
+type RawKinship = {
+  stage?: unknown;
+  rank?: unknown;
+  isMega?: unknown;
+  isGigamax?: unknown;
+  isAlternativeForm?: unknown;
+};
 
 type RawCatalogEntry = {
   id?: unknown;
@@ -40,58 +77,109 @@ type RawCatalogEntry = {
   file?: unknown;
   rarityTier?: unknown;
   dropRatePercent?: unknown;
+  category?: unknown;
   kind?: unknown;
+  evolvesFromId?: unknown;
+  baseLineId?: unknown;
+  kinship?: unknown;
 };
 
-/** Il catalogo è verificato tramite sha256 durante l'installazione; qui scartiamo righe incomplete. */
-export function parsePokemonEntries(raw: string | null): PokemonEntry[] {
+type RawItemEvolution = {
+  from?: unknown;
+  item?: unknown;
+  to?: unknown;
+};
+
+function parseEntries(raw: string | null): RawCatalogEntry[] {
   if (!raw) return [];
   try {
     const data = JSON.parse(raw) as { entries?: unknown };
-    if (!Array.isArray(data.entries)) return [];
-    return data.entries.flatMap((value): PokemonEntry[] => {
-      if (!value || typeof value !== "object") return [];
-      const row = value as RawCatalogEntry;
-      const id = text(row.id);
-      const file = text(row.file);
-      if (!id || !file) return [];
-      const name = text(row.name) || id;
-      return [{
-        id,
-        name,
-        displayName: text(row.displayNameIt) || text(row.displayName) || name,
-        dexNumber: number(row.dexNumber),
-        file,
-        rarityTier: text(row.rarityTier),
-        dropRatePercent: Math.max(0, number(row.dropRatePercent)),
-      }];
-    });
+    return Array.isArray(data.entries)
+      ? data.entries.filter((value): value is RawCatalogEntry => Boolean(value && typeof value === "object"))
+      : [];
   } catch {
     return [];
   }
 }
 
+/** Il catalogo è verificato tramite sha256 durante l'installazione; qui scartiamo righe incomplete. */
+export function parsePokemonEntries(raw: string | null): PokemonEntry[] {
+  return parseEntries(raw).flatMap((row): PokemonEntry[] => {
+    const id = text(row.id);
+    const file = text(row.file);
+    if (!id || !file) return [];
+    const name = text(row.name) || id;
+    const kinship = row.kinship && typeof row.kinship === "object"
+      ? row.kinship as RawKinship
+      : {};
+    return [{
+      id,
+      name,
+      displayName: text(row.displayNameIt) || text(row.displayName) || name,
+      dexNumber: number(row.dexNumber),
+      file,
+      rarityTier: text(row.rarityTier),
+      dropRatePercent: Math.max(0, number(row.dropRatePercent)),
+      evolvesFromId: text(row.evolvesFromId) || null,
+      baseLineId: text(row.baseLineId) || id,
+      kinship: {
+        stage: text(kinship.stage),
+        rank: number(kinship.rank),
+        isMega: boolean(kinship.isMega),
+        isGigamax: boolean(kinship.isGigamax),
+        isAlternativeForm: boolean(kinship.isAlternativeForm),
+      },
+    }];
+  });
+}
+
 export function parseBallEntries(raw: string | null): BallEntry[] {
+  return parseEntries(raw).flatMap((row): BallEntry[] => {
+    if (row.kind !== "ball") return [];
+    const id = text(row.id);
+    const file = text(row.file);
+    if (!id || !file) return [];
+    const name = text(row.name) || id;
+    return [{
+      id,
+      name,
+      displayName: text(row.displayNameIt) || name,
+      file,
+      rarityTier: text(row.rarityTier),
+      dropRatePercent: Math.max(0, number(row.dropRatePercent)),
+    }];
+  });
+}
+
+export function parseItemEntries(raw: string | null): ItemEntry[] {
+  return parseEntries(raw).flatMap((row): ItemEntry[] => {
+    if (row.kind !== "item") return [];
+    const id = text(row.id);
+    const file = text(row.file);
+    if (!id || !file) return [];
+    const name = text(row.name) || id;
+    return [{
+      id,
+      name,
+      displayName: text(row.displayNameIt) || text(row.displayName) || name,
+      file,
+      category: text(row.category),
+    }];
+  });
+}
+
+export function parseItemEvolutions(raw: string | null): ItemEvolution[] {
   if (!raw) return [];
   try {
-    const data = JSON.parse(raw) as { entries?: unknown };
-    if (!Array.isArray(data.entries)) return [];
-    return data.entries.flatMap((value): BallEntry[] => {
+    const data = JSON.parse(raw) as { itemEvolutions?: unknown };
+    if (!Array.isArray(data.itemEvolutions)) return [];
+    return data.itemEvolutions.flatMap((value): ItemEvolution[] => {
       if (!value || typeof value !== "object") return [];
-      const row = value as RawCatalogEntry;
-      if (row.kind !== "ball") return [];
-      const id = text(row.id);
-      const file = text(row.file);
-      if (!id || !file) return [];
-      const name = text(row.name) || id;
-      return [{
-        id,
-        name,
-        displayName: text(row.displayNameIt) || name,
-        file,
-        rarityTier: text(row.rarityTier),
-        dropRatePercent: Math.max(0, number(row.dropRatePercent)),
-      }];
+      const row = value as RawItemEvolution;
+      const from = text(row.from);
+      const item = text(row.item);
+      const to = text(row.to);
+      return from && item && to ? [{ from, item, to }] : [];
     });
   } catch {
     return [];
@@ -106,10 +194,22 @@ export function readBallEntries(storage: Storage): BallEntry[] {
   return parseBallEntries(storage.getItem(PKMN_ITEMS_KEY));
 }
 
+export function readItemEntries(storage: Storage): ItemEntry[] {
+  return parseItemEntries(storage.getItem(PKMN_ITEMS_KEY));
+}
+
+export function readItemEvolutions(storage: Storage): ItemEvolution[] {
+  return parseItemEvolutions(storage.getItem(PKMN_ITEMS_KEY));
+}
+
 export function pokemonImageUrl(entry: Pick<PokemonEntry, "file">): string {
   return `${PKMN_ASSETS_BASE_URL}pokemon-icons/${entry.file}`;
 }
 
 export function ballImageUrl(entry: Pick<BallEntry, "file">): string {
   return `${PKMN_ASSETS_BASE_URL}ball-icons/${entry.file}`;
+}
+
+export function itemImageUrl(entry: Pick<ItemEntry, "file">): string {
+  return `${PKMN_ASSETS_BASE_URL}item-icons/${entry.file}`;
 }

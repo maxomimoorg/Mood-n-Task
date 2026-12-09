@@ -16,6 +16,15 @@ const pokemon: PokemonEntry[] = [{
   file: "bulbasaur.png",
   rarityTier: "rare",
   dropRatePercent: 100,
+  evolvesFromId: null,
+  baseLineId: "bulbasaur",
+  kinship: {
+    stage: "base",
+    rank: 1,
+    isMega: false,
+    isGigamax: false,
+    isAlternativeForm: false,
+  },
 }];
 
 const balls: BallEntry[] = [{

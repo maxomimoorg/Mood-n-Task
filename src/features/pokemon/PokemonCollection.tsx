@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Search } from "lucide-react";
+import { ArrowDown, Search } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -12,12 +12,18 @@ import { CachedAssetImage } from "./CachedAssetImage";
 import { getGridColumns } from "./grid";
 import {
   ballImageUrl,
+  itemImageUrl,
   pokemonImageUrl,
   readBallEntries,
+  readItemEntries,
+  readItemEvolutions,
   readPokemonEntries,
   type BallEntry,
+  type ItemEntry,
+  type ItemEvolution,
   type PokemonEntry,
 } from "./catalog";
+import { buildEvolutionLine, type EvolutionStage } from "./evolution";
 import {
   emptyCollection,
   PKMN_COLLECTION_EVENT,
@@ -36,6 +42,8 @@ export function PokemonCollection({
   const [query, setQuery] = useState("");
   const [pokemon, setPokemon] = useState<PokemonEntry[]>([]);
   const [balls, setBalls] = useState<BallEntry[]>([]);
+  const [items, setItems] = useState<ItemEntry[]>([]);
+  const [itemEvolutions, setItemEvolutions] = useState<ItemEvolution[]>([]);
   const [collection, setCollection] = useState<CollectionState>(emptyCollection);
 
   useEffect(() => {
@@ -44,6 +52,8 @@ export function PokemonCollection({
       const storage = window.localStorage;
       setPokemon(readPokemonEntries(storage));
       setBalls(readBallEntries(storage));
+      setItems(readItemEntries(storage));
+      setItemEvolutions(readItemEvolutions(storage));
       setCollection(readCollection(storage));
     };
     refresh();
@@ -81,6 +91,30 @@ export function PokemonCollection({
   useEffect(() => {
     if (!open) setDetail(null);
   }, [open]);
+
+  function pokemonDetail(entry: PokemonEntry): SpriteDetail {
+    const count = collection.pokemon[entry.id] ?? 0;
+    const owned = count > 0;
+    return {
+      src: pokemonImageUrl(entry),
+      owned,
+      pokemon: entry,
+      title: owned ? entry.displayName : "???",
+      rows: [
+        ["Numero", `#${dexLabel(entry.dexNumber)}`],
+        ...(owned && entry.name && entry.name !== entry.displayName
+          ? ([["Nome originale", entry.name]] as [string, string][])
+          : []),
+        ["Rarità", rarityLabel(entry.rarityTier)],
+        ["Probabilità", percentLabel(entry.dropRatePercent)],
+        ["Trovati", owned ? String(count) : "Non ancora trovato"],
+      ],
+    };
+  }
+
+  const evolutionLine = detail?.pokemon
+    ? buildEvolutionLine(detail.pokemon, pokemon, itemEvolutions, items)
+    : [];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -139,8 +173,7 @@ export function PokemonCollection({
               ) : null}
               <SpriteGrid columns={getGridColumns(uniquePokemon)}>
                 {filtered.map((entry) => {
-                  const count = collection.pokemon[entry.id] ?? 0;
-                  const owned = count > 0;
+                  const owned = (collection.pokemon[entry.id] ?? 0) > 0;
                   const label = owned
                     ? `${entry.displayName}, n. ${dexLabel(entry.dexNumber)}`
                     : `Pokémon non ancora trovato, n. ${dexLabel(entry.dexNumber)}`;
@@ -151,22 +184,7 @@ export function PokemonCollection({
                       label={label}
                       owned={owned}
                       dimClass="opacity-20 grayscale"
-                      onOpen={(trigger) =>
-                        openDetail(trigger, {
-                          src: pokemonImageUrl(entry),
-                          owned,
-                          title: owned ? entry.displayName : "???",
-                          rows: [
-                            ["Numero", `#${dexLabel(entry.dexNumber)}`],
-                            ...(owned && entry.name && entry.name !== entry.displayName
-                              ? ([["Nome originale", entry.name]] as [string, string][])
-                              : []),
-                            ["Rarità", rarityLabel(entry.rarityTier)],
-                            ["Probabilità", percentLabel(entry.dropRatePercent)],
-                            ["Trovati", owned ? String(count) : "Non ancora trovato"],
-                          ],
-                        })
-                      }
+                      onOpen={(trigger) => openDetail(trigger, pokemonDetail(entry))}
                     />
                   );
                 })}
@@ -193,6 +211,7 @@ export function PokemonCollection({
                       openDetail(trigger, {
                         src: ballImageUrl(entry),
                         owned,
+                        pokemon: null,
                         title: entry.displayName,
                         rows: [
                           ["Rarità", rarityLabel(entry.rarityTier)],
@@ -208,7 +227,15 @@ export function PokemonCollection({
           </div>
         )}
 
-        {detail ? <SpriteLightbox detail={detail} onClose={closeDetail} /> : null}
+        {detail ? (
+          <SpriteLightbox
+            detail={detail}
+            evolutionLine={evolutionLine}
+            ownedPokemon={collection.pokemon}
+            onSelectPokemon={(entry) => setDetail(pokemonDetail(entry))}
+            onClose={closeDetail}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
@@ -217,6 +244,7 @@ export function PokemonCollection({
 interface SpriteDetail {
   src: string;
   owned: boolean;
+  pokemon: PokemonEntry | null;
   title: string;
   rows: [string, string][];
 }
@@ -232,9 +260,26 @@ const RARITY_LABELS: Record<string, string> = {
   mythic: "Mitica",
 };
 
+const STAGE_LABELS: Record<string, string> = {
+  baby: "Baby",
+  base: "Base",
+  fase1: "Fase 1",
+  fase2: "Fase 2",
+};
+
 function rarityLabel(tier: string): string {
   if (!tier) return "—";
   return RARITY_LABELS[tier.toLowerCase()] ?? tier;
+}
+
+function stageLabel(entry: PokemonEntry): string {
+  const labels = [STAGE_LABELS[entry.kinship.stage] ?? entry.kinship.stage ?? "Forma"];
+  if (entry.kinship.isMega) labels.push("Mega");
+  if (entry.kinship.isGigamax) labels.push("Gigamax");
+  if (entry.kinship.isAlternativeForm && !entry.kinship.isMega && !entry.kinship.isGigamax) {
+    labels.push("Forma alternativa");
+  }
+  return labels.join(" · ");
 }
 
 function percentLabel(value: number): string {
@@ -283,11 +328,86 @@ function SpriteCell({
   );
 }
 
-function SpriteLightbox({ detail, onClose }: { detail: SpriteDetail; onClose: () => void }) {
+function EvolutionStageButton({
+  stage,
+  selected,
+  count,
+  onSelect,
+}: {
+  stage: EvolutionStage;
+  selected: boolean;
+  count: number;
+  onSelect: (entry: PokemonEntry) => void;
+}) {
+  const entry = stage.pokemon;
+  const owned = count > 0;
+  return (
+    <div>
+      {stage.from ? (
+        <div className="flex min-h-7 flex-wrap items-center justify-center gap-x-2 gap-y-1 py-1 text-xs text-muted-foreground">
+          <ArrowDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Da {stage.from.displayName}</span>
+          {stage.item ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-foreground">
+              <CachedAssetImage
+                src={itemImageUrl(stage.item)}
+                alt={stage.item.displayName}
+                className="h-5 w-5"
+              />
+              {stage.item.displayName}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      <button
+        type="button"
+        aria-label={`Mostra ${entry.displayName}`}
+        aria-current={selected ? "true" : undefined}
+        onClick={(event) => {
+          event.stopPropagation();
+          onSelect(entry);
+        }}
+        className={`flex w-full cursor-pointer items-center gap-3 rounded-lg border p-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
+          selected ? "border-primary bg-primary/10" : "border-border bg-card hover:bg-muted"
+        }`}
+      >
+        <CachedAssetImage
+          src={pokemonImageUrl(entry)}
+          alt={entry.displayName}
+          className={`h-12 w-12 shrink-0 ${owned ? "" : "opacity-20 grayscale"}`}
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium text-foreground">{entry.displayName}</span>
+          <span className="block text-xs text-muted-foreground">{stageLabel(entry)}</span>
+        </span>
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {owned ? `Trovati: ${count}` : "Non trovato"}
+        </span>
+      </button>
+    </div>
+  );
+}
+
+function SpriteLightbox({
+  detail,
+  evolutionLine,
+  ownedPokemon,
+  onSelectPokemon,
+  onClose,
+}: {
+  detail: SpriteDetail;
+  evolutionLine: EvolutionStage[];
+  ownedPokemon: Record<string, number>;
+  onSelectPokemon: (entry: PokemonEntry) => void;
+  onClose: () => void;
+}) {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     panel.current?.focus();
   }, []);
+  const evolutionStages = evolutionLine.filter((stage) => !stage.pokemon.kinship.isAlternativeForm);
+  const formStages = evolutionLine.filter((stage) => stage.pokemon.kinship.isAlternativeForm);
+  const selectedForm = Boolean(detail.pokemon?.kinship.isAlternativeForm);
   return (
     <div
       ref={panel}
@@ -300,31 +420,78 @@ function SpriteLightbox({ detail, onClose }: { detail: SpriteDetail; onClose: ()
         onClose();
       }}
       onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
         if (event.key === "Enter" || event.key === " " || event.key === "Escape") {
           event.preventDefault();
           event.stopPropagation();
           onClose();
         }
       }}
-      className="absolute inset-0 z-50 flex cursor-pointer flex-col items-center justify-center gap-4 overflow-y-auto bg-background/90 p-6 outline-none backdrop-blur-sm animate-in fade-in-0"
+      className="absolute inset-0 z-50 flex cursor-pointer overflow-y-auto bg-background/90 p-6 outline-none backdrop-blur-sm animate-in fade-in-0"
     >
-      <div className="aspect-square w-full max-w-[min(60vw,280px)]">
-        <CachedAssetImage
-          src={detail.src}
-          alt={detail.title}
-          className={`h-full w-full ${detail.owned ? "" : "opacity-20 grayscale"}`}
-        />
+      <div className="m-auto flex w-full flex-col items-center gap-4">
+        <div className="aspect-square w-full max-w-[min(60vw,280px)] shrink-0">
+          <CachedAssetImage
+            src={detail.src}
+            alt={detail.title}
+            className={`h-full w-full ${detail.owned ? "" : "opacity-20 grayscale"}`}
+          />
+        </div>
+        <h3 className="text-center text-xl font-semibold text-foreground">{detail.title}</h3>
+        <dl className="grid w-full max-w-xs grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          {detail.rows.map(([term, value]) => (
+            <div key={term} className="contents">
+              <dt className="text-muted-foreground">{term}</dt>
+              <dd className="text-right text-foreground">{value}</dd>
+            </div>
+          ))}
+        </dl>
+
+        {detail.pokemon && evolutionLine.length > 0 ? (
+          <section className="w-full max-w-md border-t border-border pt-4" aria-labelledby="evolution-line-title">
+            <h4 id="evolution-line-title" className="text-center text-sm font-semibold text-foreground">
+              Linea evolutiva
+            </h4>
+            <p className="pb-3 pt-1 text-center text-xs text-muted-foreground">
+              Tocca uno stadio per aprirne i dettagli.
+            </p>
+            <div>
+              {evolutionStages.map((stage) => (
+                <EvolutionStageButton
+                  key={stage.pokemon.id}
+                  stage={stage}
+                  selected={detail.pokemon?.id === stage.pokemon.id}
+                  count={ownedPokemon[stage.pokemon.id] ?? 0}
+                  onSelect={onSelectPokemon}
+                />
+              ))}
+            </div>
+            {formStages.length > 0 ? (
+              <details
+                open={selectedForm}
+                onClick={(event) => event.stopPropagation()}
+                className="mt-3 rounded-lg border border-border bg-background p-2"
+              >
+                <summary className="cursor-pointer text-center text-xs font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  Forme e trasformazioni ({formStages.length})
+                </summary>
+                <div className="pt-2">
+                  {formStages.map((stage) => (
+                    <EvolutionStageButton
+                      key={stage.pokemon.id}
+                      stage={stage}
+                      selected={detail.pokemon?.id === stage.pokemon.id}
+                      count={ownedPokemon[stage.pokemon.id] ?? 0}
+                      onSelect={onSelectPokemon}
+                    />
+                  ))}
+                </div>
+              </details>
+            ) : null}
+          </section>
+        ) : null}
+        <p className="text-xs text-muted-foreground">Tocca per chiudere</p>
       </div>
-      <h3 className="text-center text-xl font-semibold text-foreground">{detail.title}</h3>
-      <dl className="grid w-full max-w-xs grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        {detail.rows.map(([term, value]) => (
-          <div key={term} className="contents">
-            <dt className="text-muted-foreground">{term}</dt>
-            <dd className="text-right text-foreground">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="text-xs text-muted-foreground">Tocca per chiudere</p>
     </div>
   );
 }

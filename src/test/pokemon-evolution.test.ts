@@ -26,6 +26,7 @@ function pokemon(
     dropRatePercent: 1,
     evolvesFromId,
     baseLineId,
+    types: [],
     kinship: {
       stage: rank === 0 ? "baby" : rank === 1 ? "base" : "fase1",
       rank,

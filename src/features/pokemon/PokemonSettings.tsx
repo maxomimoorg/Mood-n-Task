@@ -52,7 +52,7 @@ export function PokemonSettings() {
             Modalità Collezione Pokémon
           </p>
           <p className="pt-1 text-xs text-muted-foreground">
-            Completa le attività e ottieni Pokémon o Ball. Download on-demand: {PKMN_APPROX_SIZE_LABEL}.
+            Completa le attività e ottieni Pokémon, Sfere, oggetti o Cartucce. Download on-demand: {PKMN_APPROX_SIZE_LABEL}.
           </p>
         </div>
         <Switch

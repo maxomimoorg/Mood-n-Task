@@ -15,6 +15,7 @@ import { Route as FaviconDotpngRouteImport } from './routes/favicon[.]png'
 import { Route as Icon192DotpngRouteImport } from './routes/icon-192[.]png'
 import { Route as Icon512DotpngRouteImport } from './routes/icon-512[.]png'
 import { Route as AppCalendarioRouteImport } from './routes/_app.calendario'
+import { Route as AppCollezioneRouteImport } from './routes/_app.collezione'
 import { Route as AppGraficiRouteImport } from './routes/_app.grafici'
 import { Route as AppOggiRouteImport } from './routes/_app.oggi'
 import { Route as ApiPkmnDownloadRouteImport } from './routes/api/pkmn-download'
@@ -50,6 +51,11 @@ const Icon512DotpngRoute = Icon512DotpngRouteImport.update({
 const AppCalendarioRoute = AppCalendarioRouteImport.update({
   id: '/calendario',
   path: '/calendario',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCollezioneRoute = AppCollezioneRouteImport.update({
+  id: '/collezione',
+  path: '/collezione',
   getParentRoute: () => AppRoute,
 } as any)
 const AppGraficiRoute = AppGraficiRouteImport.update({
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/icon-192.png': typeof Icon192DotpngRoute
   '/icon-512.png': typeof Icon512DotpngRoute
   '/calendario': typeof AppCalendarioRoute
+  '/collezione': typeof AppCollezioneRoute
   '/grafici': typeof AppGraficiRoute
   '/oggi': typeof AppOggiRoute
   '/api/pkmn-download': typeof ApiPkmnDownloadRoute
@@ -108,6 +115,7 @@ export interface FileRoutesByTo {
   '/icon-192.png': typeof Icon192DotpngRoute
   '/icon-512.png': typeof Icon512DotpngRoute
   '/calendario': typeof AppCalendarioRoute
+  '/collezione': typeof AppCollezioneRoute
   '/grafici': typeof AppGraficiRoute
   '/oggi': typeof AppOggiRoute
   '/api/pkmn-download': typeof ApiPkmnDownloadRoute
@@ -124,6 +132,7 @@ export interface FileRoutesById {
   '/icon-192.png': typeof Icon192DotpngRoute
   '/icon-512.png': typeof Icon512DotpngRoute
   '/_app/calendario': typeof AppCalendarioRoute
+  '/_app/collezione': typeof AppCollezioneRoute
   '/_app/grafici': typeof AppGraficiRoute
   '/_app/oggi': typeof AppOggiRoute
   '/api/pkmn-download': typeof ApiPkmnDownloadRoute
@@ -140,6 +149,7 @@ export interface FileRouteTypes {
     | '/icon-192.png'
     | '/icon-512.png'
     | '/calendario'
+    | '/collezione'
     | '/grafici'
     | '/oggi'
     | '/api/pkmn-download'
@@ -154,6 +164,7 @@ export interface FileRouteTypes {
     | '/icon-192.png'
     | '/icon-512.png'
     | '/calendario'
+    | '/collezione'
     | '/grafici'
     | '/oggi'
     | '/api/pkmn-download'
@@ -169,6 +180,7 @@ export interface FileRouteTypes {
     | '/icon-192.png'
     | '/icon-512.png'
     | '/_app/calendario'
+    | '/_app/collezione'
     | '/_app/grafici'
     | '/_app/oggi'
     | '/api/pkmn-download'
@@ -234,6 +246,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCalendarioRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/collezione': {
+      id: '/_app/collezione'
+      path: '/collezione'
+      fullPath: '/collezione'
+      preLoaderRoute: typeof AppCollezioneRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/grafici': {
       id: '/_app/grafici'
       path: '/grafici'
@@ -288,6 +307,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppCalendarioRoute: typeof AppCalendarioRoute
+  AppCollezioneRoute: typeof AppCollezioneRoute
   AppGraficiRoute: typeof AppGraficiRoute
   AppOggiRoute: typeof AppOggiRoute
   AppGiornoDayRoute: typeof AppGiornoDayRoute
@@ -295,6 +315,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppCalendarioRoute: AppCalendarioRoute,
+  AppCollezioneRoute: AppCollezioneRoute,
   AppGraficiRoute: AppGraficiRoute,
   AppOggiRoute: AppOggiRoute,
   AppGiornoDayRoute: AppGiornoDayRoute,

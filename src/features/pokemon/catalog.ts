@@ -23,6 +23,8 @@ export interface PokemonEntry {
   evolvesFromId: string | null;
   baseLineId: string;
   kinship: PokemonKinship;
+  /** Tipi elementali in inglese (es. "grass"), nell'ordine del catalogo. */
+  types: string[];
 }
 
 export interface BallEntry {
@@ -40,6 +42,8 @@ export interface ItemEntry {
   displayName: string;
   file: string;
   category: string;
+  rarityTier?: string;
+  dropRatePercent?: number;
 }
 
 export interface ItemEvolution {
@@ -82,6 +86,7 @@ type RawCatalogEntry = {
   evolvesFromId?: unknown;
   baseLineId?: unknown;
   kinship?: unknown;
+  types?: unknown;
 };
 
 type RawItemEvolution = {
@@ -129,6 +134,9 @@ export function parsePokemonEntries(raw: string | null): PokemonEntry[] {
         isGigamax: boolean(kinship.isGigamax),
         isAlternativeForm: boolean(kinship.isAlternativeForm),
       },
+      types: Array.isArray(row.types)
+        ? row.types.filter((t): t is string => typeof t === "string" && t.length > 0)
+        : [],
     }];
   });
 }
@@ -143,7 +151,7 @@ export function parseBallEntries(raw: string | null): BallEntry[] {
     return [{
       id,
       name,
-      displayName: text(row.displayNameIt) || name,
+      displayName: sphereName(text(row.displayNameIt) || name),
       file,
       rarityTier: text(row.rarityTier),
       dropRatePercent: Math.max(0, number(row.dropRatePercent)),
@@ -164,6 +172,8 @@ export function parseItemEntries(raw: string | null): ItemEntry[] {
       displayName: text(row.displayNameIt) || text(row.displayName) || name,
       file,
       category: text(row.category),
+      rarityTier: text(row.rarityTier),
+      dropRatePercent: Math.max(0, number(row.dropRatePercent)),
     }];
   });
 }
@@ -212,4 +222,13 @@ export function ballImageUrl(entry: Pick<BallEntry, "file">): string {
 
 export function itemImageUrl(entry: Pick<ItemEntry, "file">): string {
   return `${PKMN_ASSETS_BASE_URL}item-icons/${entry.file}`;
+}
+
+/** Terminologia italiana condivisa anche dalle ricompense. */
+export function sphereName(name: string): string {
+  return name.replace(/balls/gi, "Sfere").replace(/ball/gi, "Sfera");
+}
+
+export function isCartridge(entry: ItemEntry): boolean {
+  return entry.category === "cartridge" || entry.id === "profs-letter";
 }

@@ -1,7 +1,10 @@
 # Tasks
-- [ ] Keep enlarged Pokémon and item sprites pixel-sharp in the grid and lightbox.
-- [ ] Show evolutionary lines and required evolution items in the Pokédex lightbox.
-- [ ] Add evolution tests, update CHANGELOG.md, verify the preview and commit the changes.
+- [ ] Hide unowned collectibles by default and size grids using the selected visibility mode.
+- [ ] Split inventory into Pokémon, Sfere, Oggetti and Cartucce, including the professor’s letter.
+- [ ] Apply 50/50 Pokémon versus other rewards with catalog weights; test and verify the flow.
+- [x] Keep enlarged Pokémon and item sprites pixel-sharp in the grid and lightbox.
+- [x] Show evolutionary lines and required evolution items in the Pokédex lightbox.
+- [x] Add evolution tests, update CHANGELOG.md, verify the preview and commit the changes.
 - [x] Repair the Pokémon asset service-worker listener and anti-CORS download endpoint.
 - [x] Add the on-demand Pokémon module switch and installation progress to Settings.
 - [x] Grant at most one Pokémon/Ball reward per activity per day, only for today or yesterday.

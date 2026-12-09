@@ -2,7 +2,7 @@ import { DiagnosticsPanel } from "@/components/diagnostics/DiagnosticsPanel";
 import { createTapCounter } from "@/lib/diagnostics/activation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { NavAction, useSession } from "@/lib/happitune/session";
 import {
@@ -16,7 +16,7 @@ import {
 } from "@dnd-kit/core";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { SortableContext, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, BookOpen, CalendarDays, Plus, Settings, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, CalendarDays, Plus, Settings, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MoodModule } from "./MoodModule";
 import { ActivityRow } from "./ActivityRow";
@@ -46,10 +46,9 @@ import {
   type SortMode,
   type SortPreference,
 } from "@/lib/happitune/sort";
-import { PokemonCollection } from "@/features/pokemon/PokemonCollection";
 import { usePokemonModuleActive } from "@/features/pokemon/usePokemonModuleActive";
 import { awardActivityReward } from "@/features/pokemon/collection";
-import { ballImageUrl, pokemonImageUrl } from "@/features/pokemon/catalog";
+import { ballImageUrl, itemImageUrl, pokemonImageUrl } from "@/features/pokemon/catalog";
 import { CachedAssetImage } from "@/features/pokemon/CachedAssetImage";
 
 export function DayView({ day, editing = false }: { day: string; editing?: boolean }) {
@@ -67,8 +66,10 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
   const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
   const [sort, setSort] = useState<SortPreference>({ mode: "manual", direction: "asc" });
   const [sortOpen, setSortOpen] = useState(false);
-  const [pokemonOpen, setPokemonOpen] = useState(false);
   const pokemonActive = usePokemonModuleActive();
+  const { go: sharedGo } = useSession();
+  // The shared read-only viewer navigates in-place, so the collection page stays local-only.
+  const showPokedex = pokemonActive && !sharedGo;
 
   useEffect(() => setSort(loadSortPreference()), []);
 
@@ -121,7 +122,7 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
             description: reward.name,
             icon: (
               <CachedAssetImage
-                src={reward.kind === "ball" ? ballImageUrl(reward) : pokemonImageUrl(reward)}
+                src={reward.kind === "ball" ? ballImageUrl(reward) : reward.kind === "item" ? itemImageUrl(reward) : pokemonImageUrl(reward)}
                 alt=""
                 className="h-8 w-8"
               />
@@ -302,16 +303,6 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
           >
             <BarChart3 className="h-5 w-5 md:h-7 md:w-7" />
           </NavAction>
-          {pokemonActive ? (
-            <button
-              type="button"
-              aria-label="Apri Pokédex"
-              onClick={() => setPokemonOpen(true)}
-              className="rounded-full p-2 text-muted-foreground hover:text-foreground md:p-3"
-            >
-              <BookOpen className="h-5 w-5 md:h-7 md:w-7" />
-            </button>
-          ) : null}
           <button
             type="button"
             aria-label="Impostazioni"
@@ -372,17 +363,37 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
         </p>
       ) : null}
 
-      {readOnly ? null : (
-      <button
-        type="button"
-        onClick={() => {
-          setEditingActivity(null);
-          setEditorOpen(true);
-        }}
-        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border py-3 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground md:py-6 md:text-xl"
-      >
-        <Plus className="h-4 w-4 md:h-6 md:w-6" /> Nuova attività
-      </button>
+      {readOnly && !showPokedex ? null : (
+        <div className="mt-4 flex gap-2">
+          {readOnly ? null : (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingActivity(null);
+                setEditorOpen(true);
+              }}
+              className="flex min-w-0 flex-[3] items-center justify-center gap-2 rounded-xl border border-dashed border-border py-3 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground md:py-6 md:text-xl"
+            >
+              <Plus className="h-4 w-4 shrink-0 md:h-6 md:w-6" /> <span className="truncate">Nuova attività</span>
+            </button>
+          )}
+          {showPokedex ? (
+            <Link
+              to="/collezione"
+              aria-label="Apri Collezione Pokémon"
+              className="flex min-w-0 flex-1 items-center justify-center rounded-xl border border-border py-1.5 transition-colors hover:border-primary md:py-3"
+            >
+              <img
+                src="/pokedex-frame-off.png"
+                alt=""
+                width={32}
+                height={32}
+                className="h-8 w-8 md:h-12 md:w-12"
+                style={{ imageRendering: "pixelated" }}
+              />
+            </Link>
+          ) : null}
+        </div>
       )}
 
       {readOnly ? null : (
@@ -394,7 +405,6 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
         onDelete={() => removeActivity.mutate()}
       />
       )}
-      <PokemonCollection open={pokemonOpen} onOpenChange={setPokemonOpen} />
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} readOnly={readOnly} />
       <DiagnosticsPanel open={diagOpen} onOpenChange={setDiagOpen} />
     </main>

@@ -3,6 +3,9 @@ import {
 } from "./pokemonInstaller";
 import {
   readBallEntries,
+  readItemEntries,
+  sphereName,
+  type ItemEntry,
   readPokemonEntries,
   type BallEntry,
   type PokemonEntry,
@@ -15,10 +18,11 @@ export interface CollectionState {
   claims: Record<string, true>;
   pokemon: Record<string, number>;
   balls: Record<string, number>;
+  items: Record<string, number>;
 }
 
 export interface PokemonReward {
-  kind: "pokemon" | "ball";
+  kind: "pokemon" | "ball" | "item";
   id: string;
   name: string;
   file: string;
@@ -30,6 +34,7 @@ export interface RewardInput {
   today: string;
   pokemon: PokemonEntry[];
   balls: BallEntry[];
+  items?: ItemEntry[];
   random?: () => number;
 }
 
@@ -39,7 +44,7 @@ export interface GrantResult {
 }
 
 export function emptyCollection(): CollectionState {
-  return { claims: {}, pokemon: {}, balls: {} };
+  return { claims: {}, pokemon: {}, balls: {}, items: {} };
 }
 
 function counts(value: unknown): Record<string, number> {
@@ -61,7 +66,7 @@ export function parseCollection(raw: string | null): CollectionState {
         if (claimed === true) claims[key] = true;
       }
     }
-    return { claims, pokemon: counts(value.pokemon), balls: counts(value.balls) };
+    return { claims, pokemon: counts(value.pokemon), balls: counts(value.balls), items: counts(value.items) };
   } catch {
     return emptyCollection();
   }
@@ -111,26 +116,31 @@ export function grantActivityReward(state: CollectionState, input: RewardInput):
   if (state.claims[claim]) return noReward;
 
   const random = input.random ?? Math.random;
-  const preferBall = random() < 0.35;
-  const kind: "pokemon" | "ball" =
-    (preferBall && input.balls.length > 0) || input.pokemon.length === 0 ? "ball" : "pokemon";
-  const selected = kind === "ball"
-    ? weightedPick(input.balls, random)
-    : weightedPick(input.pokemon, random);
+  const otherEntries = [
+    ...input.balls.map((entry) => ({ ...entry, kind: "ball" as const })),
+    ...(input.items ?? []).map((entry) => ({ ...entry, dropRatePercent: entry.dropRatePercent ?? 0, kind: "item" as const })),
+  ];
+  const preferOther = random() < 0.5;
+  const chooseOther = (preferOther && otherEntries.length > 0) || input.pokemon.length === 0;
+  const selected = chooseOther
+    ? weightedPick(otherEntries, random)
+    : weightedPick(input.pokemon.map((entry) => ({ ...entry, kind: "pokemon" as const })), random);
   if (!selected) return noReward;
 
   const reward: PokemonReward = {
-    kind,
+    kind: selected.kind,
     id: selected.id,
-    name: selected.displayName,
+    name: selected.kind === "ball" ? sphereName(selected.displayName) : selected.displayName,
     file: selected.file,
   };
   const next: CollectionState = {
     claims: { ...state.claims, [claim]: true },
     pokemon: { ...state.pokemon },
     balls: { ...state.balls },
+    items: { ...state.items },
   };
-  if (kind === "ball") next.balls[reward.id] = (next.balls[reward.id] ?? 0) + 1;
+  if (reward.kind === "ball") next.balls[reward.id] = (next.balls[reward.id] ?? 0) + 1;
+  else if (reward.kind === "item") next.items[reward.id] = (next.items[reward.id] ?? 0) + 1;
   else next.pokemon[reward.id] = (next.pokemon[reward.id] ?? 0) + 1;
   return { state: next, reward };
 }
@@ -147,6 +157,7 @@ export function awardActivityReward(day: string, activityId: string): PokemonRew
       today: localDayKey(),
       pokemon: readPokemonEntries(storage),
       balls: readBallEntries(storage),
+      items: readItemEntries(storage),
     });
     if (!result.reward) return null;
     storage.setItem(PKMN_COLLECTION_KEY, JSON.stringify(result.state));

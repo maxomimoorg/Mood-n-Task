@@ -1,17 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, Search } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { CachedAssetImage } from "./CachedAssetImage";
-import { getGridColumns } from "./grid";
+import { collectionGrid } from "./grid";
+import { Switch } from "@/components/ui/switch";
 import {
   ballImageUrl,
+  isCartridge,
   itemImageUrl,
   pokemonImageUrl,
   readBallEntries,
@@ -23,6 +18,7 @@ import {
   type ItemEvolution,
   type PokemonEntry,
 } from "./catalog";
+import { rarityStyle, typeStyle } from "./labels";
 import { buildEvolutionLine, type EvolutionStage } from "./evolution";
 import {
   emptyCollection,
@@ -31,14 +27,10 @@ import {
   type CollectionState,
 } from "./collection";
 
-export function PokemonCollection({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
+export function PokemonCollection() {
   const [tab, setTab] = useState<"pokemon" | "balls">("pokemon");
+  const [inventoryTab, setInventoryTab] = useState<"pokemon" | "balls" | "items" | "cartridges">("pokemon");
+  const [showUnowned, setShowUnowned] = useState(false);
   const [query, setQuery] = useState("");
   const [pokemon, setPokemon] = useState<PokemonEntry[]>([]);
   const [balls, setBalls] = useState<BallEntry[]>([]);
@@ -47,7 +39,6 @@ export function PokemonCollection({
   const [collection, setCollection] = useState<CollectionState>(emptyCollection);
 
   useEffect(() => {
-    if (!open) return;
     const refresh = () => {
       const storage = window.localStorage;
       setPokemon(readPokemonEntries(storage));
@@ -59,11 +50,11 @@ export function PokemonCollection({
     refresh();
     window.addEventListener(PKMN_COLLECTION_EVENT, refresh);
     return () => window.removeEventListener(PKMN_COLLECTION_EVENT, refresh);
-  }, [open]);
+  }, []);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("it");
-    return pokemon
+    return collectionGrid(pokemon, collection.pokemon, showUnowned).entries
       .filter((entry) =>
         !needle || `${entry.dexNumber} ${entry.displayName} ${entry.name}`.toLocaleLowerCase("it").includes(needle),
       )
@@ -71,11 +62,15 @@ export function PokemonCollection({
         const owned = Number(Boolean(collection.pokemon[b.id])) - Number(Boolean(collection.pokemon[a.id]));
         return owned || a.dexNumber - b.dexNumber || a.displayName.localeCompare(b.displayName, "it");
       });
-  }, [pokemon, query, collection]);
+  }, [pokemon, query, collection, showUnowned]);
 
   const uniquePokemon = Object.keys(collection.pokemon).length;
   const totalBalls = Object.values(collection.balls).reduce((sum, count) => sum + count, 0);
-  const ownedBallTypes = Object.keys(collection.balls).length;
+  const pokemonGrid = collectionGrid(pokemon, collection.pokemon, showUnowned);
+  const inventoryEntries = inventoryTab === "balls" ? balls : items.filter((entry) =>
+    inventoryTab === "cartridges" ? isCartridge(entry) : !isCartridge(entry));
+  const inventoryCounts = inventoryTab === "balls" ? collection.balls : collection.items;
+  const inventoryGrid = collectionGrid<BallEntry | ItemEntry>(inventoryEntries, inventoryCounts, showUnowned);
 
   const [detail, setDetail] = useState<SpriteDetail | null>(null);
   const lastTrigger = useRef<HTMLButtonElement | null>(null);
@@ -88,9 +83,6 @@ export function PokemonCollection({
     const trigger = lastTrigger.current;
     requestAnimationFrame(() => trigger?.focus());
   };
-  useEffect(() => {
-    if (!open) setDetail(null);
-  }, [open]);
 
   function pokemonDetail(entry: PokemonEntry): SpriteDetail {
     const count = collection.pokemon[entry.id] ?? 0;
@@ -103,10 +95,13 @@ export function PokemonCollection({
       rows: [
         ["Numero", `#${dexLabel(entry.dexNumber)}`],
         ...(owned && entry.name && entry.name !== entry.displayName
-          ? ([["Nome originale", entry.name]] as [string, string][])
+          ? ([["Nome originale", entry.name]] as [string, ReactNode][])
           : []),
-        ["Rarità", rarityLabel(entry.rarityTier)],
-        ["Probabilità", percentLabel(entry.dropRatePercent)],
+        ["Rarità", <RarityBadge tier={entry.rarityTier ?? ""} />],
+        ...(entry.types.length > 0
+          ? ([["Tipo", <TypeBadges types={entry.types} />]] as [string, ReactNode][])
+          : []),
+        ["Probabilità", percentLabel(entry.dropRatePercent ?? 0)],
         ["Trovati", owned ? String(count) : "Non ancora trovato"],
       ],
     };
@@ -117,22 +112,10 @@ export function PokemonCollection({
     : [];
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="flex max-h-[92vh] flex-col overflow-hidden sm:max-w-4xl"
-        onEscapeKeyDown={(event) => {
-          if (detail) {
-            event.preventDefault();
-            closeDetail();
-          }
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>Pokédex</DialogTitle>
-          <DialogDescription>
-            {uniquePokemon}/{pokemon.length} specie e forme trovate · {totalBalls} Ball nello zaino
-          </DialogDescription>
-        </DialogHeader>
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted-foreground md:text-lg">
+        {uniquePokemon}/{pokemon.length} specie e forme trovate · {totalBalls} Sfere nello zaino
+      </p>
 
         <div className="grid grid-cols-2 gap-2">
           <Button
@@ -153,7 +136,18 @@ export function PokemonCollection({
           </Button>
         </div>
 
-        {tab === "pokemon" ? (
+        <label className="flex items-center justify-between gap-3 text-sm">
+          Mostra non ottenuti
+          <Switch checked={showUnowned} onCheckedChange={setShowUnowned} aria-label="Mostra non ottenuti" />
+        </label>
+        {tab === "balls" ? (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {([ ["pokemon", "Pokémon"], ["balls", "Sfere"], ["items", "Oggetti"], ["cartridges", "Cartucce"] ] as const).map(([key, label]) => (
+              <Button key={key} variant={inventoryTab === key ? "default" : "outline"} aria-pressed={inventoryTab === key} onClick={() => setInventoryTab(key)}>{label}</Button>
+            ))}
+          </div>
+        ) : null}
+        {tab === "pokemon" || inventoryTab === "pokemon" ? (
           <>
             <label className="relative block">
               <span className="sr-only">Cerca nel Pokédex</span>
@@ -165,13 +159,13 @@ export function PokemonCollection({
                 className="w-full rounded-lg border border-input bg-background py-2 pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </label>
-            <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border bg-background p-2">
+            <div className="rounded-lg border border-border bg-background p-2">
               {uniquePokemon === 0 ? (
                 <p className="mb-2 rounded-lg bg-card p-3 text-sm text-muted-foreground">
                   Completa un&apos;attività di oggi o di ieri per ricevere la prima ricompensa.
                 </p>
               ) : null}
-              <SpriteGrid columns={getGridColumns(uniquePokemon)}>
+              <SpriteGrid columns={pokemonGrid.columns}>
                 {filtered.map((entry) => {
                   const owned = (collection.pokemon[entry.id] ?? 0) > 0;
                   const label = owned
@@ -195,27 +189,28 @@ export function PokemonCollection({
             </div>
           </>
         ) : (
-          <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border bg-background p-2">
-            <SpriteGrid columns={getGridColumns(ownedBallTypes)}>
-              {balls.map((entry) => {
-                const count = collection.balls[entry.id] ?? 0;
+          <div className="rounded-lg border border-border bg-background p-2">
+            <SpriteGrid columns={inventoryGrid.columns}>
+              {inventoryGrid.entries.map((entry) => {
+                const count = inventoryCounts[entry.id] ?? 0;
+                const src = inventoryTab === "balls" ? ballImageUrl(entry) : itemImageUrl(entry);
                 const owned = count > 0;
                 return (
                   <SpriteCell
                     key={entry.id}
-                    src={ballImageUrl(entry)}
+                    src={src}
                     label={`${entry.displayName}, possedute: ${count}`}
                     owned={owned}
                     dimClass="opacity-45"
                     onOpen={(trigger) =>
                       openDetail(trigger, {
-                        src: ballImageUrl(entry),
+                        src,
                         owned,
                         pokemon: null,
                         title: entry.displayName,
                         rows: [
-                          ["Rarità", rarityLabel(entry.rarityTier)],
-                          ["Probabilità", percentLabel(entry.dropRatePercent)],
+                          ["Rarità", <RarityBadge tier={entry.rarityTier ?? ""} />],
+                          ["Probabilità", percentLabel(entry.dropRatePercent ?? 0)],
                           ["Possedute", String(count)],
                         ],
                       })
@@ -224,6 +219,7 @@ export function PokemonCollection({
                 );
               })}
             </SpriteGrid>
+            {inventoryGrid.entries.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">Nessun elemento ottenuto.</p> : null}
           </div>
         )}
 
@@ -236,8 +232,7 @@ export function PokemonCollection({
             onClose={closeDetail}
           />
         ) : null}
-      </DialogContent>
-    </Dialog>
+    </div>
   );
 }
 
@@ -246,19 +241,8 @@ interface SpriteDetail {
   owned: boolean;
   pokemon: PokemonEntry | null;
   title: string;
-  rows: [string, string][];
+  rows: [string, ReactNode][];
 }
-
-const RARITY_LABELS: Record<string, string> = {
-  common: "Comune",
-  uncommon: "Non comune",
-  rare: "Rara",
-  "very-rare": "Molto rara",
-  epic: "Epica",
-  legendary: "Leggendaria",
-  mythical: "Mitica",
-  mythic: "Mitica",
-};
 
 const STAGE_LABELS: Record<string, string> = {
   baby: "Baby",
@@ -266,11 +250,6 @@ const STAGE_LABELS: Record<string, string> = {
   fase1: "Fase 1",
   fase2: "Fase 2",
 };
-
-function rarityLabel(tier: string): string {
-  if (!tier) return "—";
-  return RARITY_LABELS[tier.toLowerCase()] ?? tier;
-}
 
 function stageLabel(entry: PokemonEntry): string {
   const labels = [STAGE_LABELS[entry.kinship.stage] ?? entry.kinship.stage ?? "Forma"];
@@ -427,7 +406,7 @@ function SpriteLightbox({
           onClose();
         }
       }}
-      className="absolute inset-0 z-50 flex cursor-pointer overflow-y-auto bg-background/90 p-6 outline-none backdrop-blur-sm animate-in fade-in-0"
+      className="fixed inset-0 z-50 flex cursor-pointer overflow-y-auto bg-background/90 p-6 outline-none backdrop-blur-sm animate-in fade-in-0"
     >
       <div className="m-auto flex w-full flex-col items-center gap-4">
         <div className="aspect-square w-full max-w-[min(60vw,280px)] shrink-0">
@@ -442,7 +421,7 @@ function SpriteLightbox({
           {detail.rows.map(([term, value]) => (
             <div key={term} className="contents">
               <dt className="text-muted-foreground">{term}</dt>
-              <dd className="text-right text-foreground">{value}</dd>
+              <dd className="flex flex-wrap justify-end gap-1 text-right text-foreground">{value}</dd>
             </div>
           ))}
         </dl>
@@ -493,5 +472,36 @@ function SpriteLightbox({
         <p className="text-xs text-muted-foreground">Tocca per chiudere</p>
       </div>
     </div>
+  );
+}
+
+function RarityBadge({ tier }: { tier: string }) {
+  const style = rarityStyle(tier);
+  return (
+    <span
+      className="inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold"
+      style={{ backgroundColor: style.background, color: style.color }}
+    >
+      {style.label}
+    </span>
+  );
+}
+
+function TypeBadges({ types }: { types: string[] }) {
+  return (
+    <>
+      {types.map((type) => {
+        const style = typeStyle(type);
+        return (
+          <span
+            key={type}
+            className="inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold"
+            style={{ backgroundColor: style.background, color: style.color }}
+          >
+            {style.label}
+          </span>
+        );
+      })}
+    </>
   );
 }

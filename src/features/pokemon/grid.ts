@@ -9,3 +9,12 @@ export function getGridColumns(ownedCount: number): number {
   if (n <= 960) return 8;
   return 9;
 }
+
+/** La ricerca non cambia la densità: conta il catalogo o i soli posseduti. */
+export function collectionGrid<T extends { id: string }>(entries: T[], owned: Record<string, number>, showUnowned: boolean) {
+  const ownedEntries = entries.filter((entry) => (owned[entry.id] ?? 0) > 0);
+  return {
+    entries: showUnowned ? entries : ownedEntries,
+    columns: getGridColumns(showUnowned ? entries.length : ownedEntries.length),
+  };
+}

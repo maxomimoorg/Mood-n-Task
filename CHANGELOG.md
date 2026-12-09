@@ -2,6 +2,24 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
+## 2026-12-09 — Inventario completo e ricompense 50/50
+- Collezionabili non ottenuti nascosti per impostazione iniziale; switch per mostrarli e colonne calcolate sul catalogo totale quando attivo.
+- Inventario diviso in Pokémon, Sfere, Oggetti evolutivi e Cartucce, con la Lettera del Professore nelle Cartucce.
+- Terminologia Sfere/Sfera anche nei nomi e nelle ricompense.
+- Estrazione divisa al 50% tra Pokémon e tutti gli altri collezionabili, mantenendo i pesi del catalogo nei due gruppi; conservati i conteggi esistenti.
+
+## 2026-12-09 — Pagina Collezione Pokémon, rarità e tipi
+- Il Pokédex è ora una pagina a sé ("Collezione Pokémon") invece di un popup; si apre con l'icona Pokédex accanto a "+ Nuova attività" (circa 1/4 della riga, schermo spento) e si chiude con la stessa icona nell'intestazione (schermo acceso).
+- La rarità è mostrata in italiano (Comune, Non comune, Rara, Ultra rara, Leggendaria, Mitica) in un'etichetta colorata e arrotondata.
+- La lightbox mostra i tipi elementali con i nomi italiani ufficiali e i colori dei giochi Pokémon.
+- Aggiunti i test in `pokemon-labels.test.ts`.
+
+## 2026-12-09 — Linea evolutiva e sprite nitidi
+- Gli sprite ingranditi di Pokémon e strumenti usano `image-rendering: pixelated` per restare nitidi in griglia e nella lightbox.
+- La lightbox del Pokédex mostra la linea evolutiva con gli strumenti necessari; toccando uno stadio se ne aprono i dettagli.
+- Le forme alternative (Mega, Gigamax e altre) sono raggruppate in una sezione a parte.
+- Aggiunti i test in `pokemon-evolution.test.ts`.
+
 ## 2026-12-09 — Griglia Pokédex e lightbox
 - Collezione e Inventario mostrano solo gli sprite, senza riquadri né etichette, in una griglia compatta che passa da 3 a 9 colonne in base a quanti elementi della scheda sono posseduti (`getGridColumns`).
 - Toccando uno sprite si apre una lightbox scura con lo sprite grande e i dettagli (numero, nome, rarità, probabilità, quantità); si chiude al tocco successivo.

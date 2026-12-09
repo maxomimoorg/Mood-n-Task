@@ -18,6 +18,7 @@ const pokemon: PokemonEntry[] = [{
   dropRatePercent: 100,
   evolvesFromId: null,
   baseLineId: "bulbasaur",
+  types: ["grass", "poison"],
   kinship: {
     stage: "base",
     rank: 1,

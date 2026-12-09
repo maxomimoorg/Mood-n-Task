@@ -19,6 +19,7 @@ import { ACTIVITY_COLORS } from "@/lib/happitune/colors";
 import { MAX_MOOD_ENTRIES_PER_DAY } from "@/lib/happitune/mood";
 import { ShareSection } from "./ShareSection";
 import { SyncSection } from "./SyncSection";
+import { PokemonSettings } from "@/features/pokemon/PokemonSettings";
 
 /** Nome del file di backup: Mood-Task-backup-GG-MM-AAAA.csv */
 function backupFileName(date = new Date()): string {
@@ -223,6 +224,8 @@ export function SettingsDialog({
                   </div>
                 ) : null}
               </div>
+
+              <PokemonSettings />
 
               <SyncSection />
 

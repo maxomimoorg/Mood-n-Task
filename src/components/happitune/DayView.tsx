@@ -3,6 +3,7 @@ import { createTapCounter } from "@/lib/diagnostics/activation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { NavAction, useSession } from "@/lib/happitune/session";
 import {
   DndContext,
@@ -15,7 +16,7 @@ import {
 } from "@dnd-kit/core";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { SortableContext, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, CalendarDays, Plus, Settings, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, BookOpen, CalendarDays, Plus, Settings, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MoodModule } from "./MoodModule";
 import { ActivityRow } from "./ActivityRow";
@@ -45,6 +46,11 @@ import {
   type SortMode,
   type SortPreference,
 } from "@/lib/happitune/sort";
+import { PokemonCollection } from "@/features/pokemon/PokemonCollection";
+import { usePokemonModuleActive } from "@/features/pokemon/usePokemonModuleActive";
+import { awardActivityReward } from "@/features/pokemon/collection";
+import { ballImageUrl, pokemonImageUrl } from "@/features/pokemon/catalog";
+import { CachedAssetImage } from "@/features/pokemon/CachedAssetImage";
 
 export function DayView({ day, editing = false }: { day: string; editing?: boolean }) {
   const { readOnly } = useSession();
@@ -61,6 +67,8 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
   const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
   const [sort, setSort] = useState<SortPreference>({ mode: "manual", direction: "asc" });
   const [sortOpen, setSortOpen] = useState(false);
+  const [pokemonOpen, setPokemonOpen] = useState(false);
+  const pokemonActive = usePokemonModuleActive();
 
   useEffect(() => setSort(loadSortPreference()), []);
 
@@ -105,7 +113,22 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
   const toggle = useMutation({
     mutationFn: ({ activityId, done }: { activityId: string; done: boolean }) =>
       setActivityDone(day, activityId, done),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
+      if (variables.done) {
+        const reward = awardActivityReward(day, variables.activityId);
+        if (reward) {
+          toast.success("Nuova ricompensa!", {
+            description: reward.name,
+            icon: (
+              <CachedAssetImage
+                src={reward.kind === "ball" ? ballImageUrl(reward) : pokemonImageUrl(reward)}
+                alt=""
+                className="h-8 w-8"
+              />
+            ),
+          });
+        }
+      }
       void refreshDay();
       void queryClient.invalidateQueries({ queryKey: ["history"] });
     },
@@ -279,6 +302,16 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
           >
             <BarChart3 className="h-5 w-5 md:h-7 md:w-7" />
           </NavAction>
+          {pokemonActive ? (
+            <button
+              type="button"
+              aria-label="Apri Pokédex"
+              onClick={() => setPokemonOpen(true)}
+              className="rounded-full p-2 text-muted-foreground hover:text-foreground md:p-3"
+            >
+              <BookOpen className="h-5 w-5 md:h-7 md:w-7" />
+            </button>
+          ) : null}
           <button
             type="button"
             aria-label="Impostazioni"
@@ -361,6 +394,7 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
         onDelete={() => removeActivity.mutate()}
       />
       )}
+      <PokemonCollection open={pokemonOpen} onOpenChange={setPokemonOpen} />
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} readOnly={readOnly} />
       <DiagnosticsPanel open={diagOpen} onOpenChange={setDiagOpen} />
     </main>

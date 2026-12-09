@@ -2,6 +2,13 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
+## 2026-12-09 — Modalità Collezione Pokémon
+- Nuovo modulo opzionale scaricato on-demand dalla release GitHub v1.0.0 tramite endpoint locale anti-CORS, con verifica sha256, avanzamento e circa 2,7 MB di icone e cataloghi.
+- Completando un'attività di oggi o di ieri si riceve un Pokémon o una Ball; ogni attività concede al massimo una ricompensa al giorno, anche se viene annullata e completata di nuovo.
+- Nuovo pulsante Pokédex nella pagina del giorno: collezione ricercabile con 1.410 specie e forme, inventario con 38 Ball e icone disponibili anche nell'anteprima senza service worker.
+- Corretto il listener incompleto del service worker; le icone del modulo vengono servite prioritariamente dalla cache `pkmn-assets-v1`.
+- Aggiunti 6 test sulle regole delle ricompense; verificati installazione, ricompensa, assenza di duplicati, Pokédex e inventario nel browser.
+
 ## 2026-12-02
 - Grafici: un solo asse a sinistra con interi (attività) e percentuali (umore); corretto il taglio dei giorni a sinistra quando l'umore è da solo.
 

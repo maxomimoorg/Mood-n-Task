@@ -24,4 +24,5 @@
 - The UI goes read-only (`SessionProvider readOnly`) with `StorageBanner` whenever storage is not `ready`. Why: users must see that edits are paused instead of losing them silently.
 - Dexie `versionchange` closes the connection and sets status `closed`. Why: another tab upgrading the schema must not stay blocked, and this tab's cache may be stale.
 - Diagnostics (`src/lib/diagnostics/`) open with 5 quick taps on the Today title; write probes use the throw-away `moodtask-diagnostics` DB and the report holds only normalized codes and counts (`redact.ts`). Why: offline support without ever exporting user data.
+- The optional Pokémon collection lives under `src/features/pokemon/`: release files are installed on demand into Cache API/localStorage, reward logic stays pure and tested, and images use `CachedAssetImage` because preview does not register the service worker. Why: the core local-first app must remain independent from the module while rewards and offline icons behave consistently.
 - Every rule in this file states a "Why:". Why: agents must understand a constraint before changing it.

@@ -1,110 +1,158 @@
-import { unzipSync } from 'fflate';
+import { unzipSync } from "fflate";
 
-export const PKMN_MANIFEST_URL =
-  'https://github.com/maxomimoorg/pkmn/releases/download/v1.0.0/manifest.json';
-export const PKMN_CACHE_NAME = 'pkmn-assets-v1';
-export const PKMN_ASSETS_BASE_URL = '/pkmn-assets/';
+/** Endpoint locale che inoltra i file della release GitHub con header CORS. */
+export const PKMN_DOWNLOAD_ENDPOINT = "/api/pkmn-download";
+export const PKMN_CACHE_NAME = "pkmn-assets-v1";
+export const PKMN_ASSETS_BASE_URL = "/pkmn-assets/";
+export const PKMN_DATA_KEY = "pkmn_pokemon_data";
+export const PKMN_ITEMS_KEY = "pkmn_items_data";
+export const PKMN_VERSION_KEY = "pkmn_installed_version";
+export const PKMN_MODULE_EVENT = "pkmn:module-changed";
+/** Spazio indicativo occupato dal modulo (cataloghi + icone). */
+export const PKMN_APPROX_SIZE_LABEL = "~2,7 MB";
 
 export interface InstallProgress {
-  stage: 'manifest' | 'data' | 'assets-download' | 'assets-extract' | 'ready';
+  stage: "manifest" | "data" | "assets-download" | "assets-extract" | "ready";
   percent: number;
   message: string;
 }
 
+type ManifestFile = { url: string; sha256: string; sizeBytes?: number };
 export interface PokemonManifest {
-  manifestVersion: number;
-  releaseTag: string;
-  files: {
-    pokemonData: { url: string; sha256: string };
-    itemsData: { url: string; sha256: string };
-    assetsPackage: { url: string; sha256: string; version: string };
-  };
+  schemaVersion: number;
+  release: string;
+  assets: ManifestFile & { version: string; fileCount?: number };
+  data: { pokemon: ManifestFile; items: ManifestFile };
 }
 
-async function sha256Hex(buffer: ArrayBuffer): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', buffer);
+export function downloadUrl(file: string): string {
+  return `${PKMN_DOWNLOAD_ENDPOINT}?file=${encodeURIComponent(file)}`;
+}
+
+/** Nome del file a partire dall'URL della release indicato nel manifest. */
+export function fileNameFromUrl(url: string): string {
+  return url.split("?")[0]!.split("/").pop() ?? "";
+}
+
+async function sha256Hex(buffer: ArrayBuffer | Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", buffer as BufferSource);
   return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function fetchBytes(
+  file: string,
+  onChunk?: (loaded: number, total: number) => void,
+): Promise<Uint8Array> {
+  const res = await fetch(downloadUrl(file), { cache: "no-store" });
+  if (!res.ok) throw new Error(`Download di ${file} non riuscito (${res.status})`);
+  const total = Number(res.headers.get("content-length") ?? 0);
+  if (!res.body || !onChunk) return new Uint8Array(await res.arrayBuffer());
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let loaded = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.byteLength;
+    onChunk(loaded, total);
+  }
+  const out = new Uint8Array(loaded);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.byteLength;
+  }
+  return out;
+}
+
+async function verify(bytes: Uint8Array, expected: string, label: string) {
+  if ((await sha256Hex(bytes)) !== expected.toLowerCase()) {
+    throw new Error(`Verifica integrità fallita: ${label}`);
+  }
+}
+
+export function isPokemonModuleFlagged(): boolean {
+  if (typeof localStorage === "undefined") return false;
+  return localStorage.getItem(PKMN_VERSION_KEY) !== null;
 }
 
 export async function isPokemonModuleInstalled(): Promise<boolean> {
+  if (typeof caches === "undefined" || !isPokemonModuleFlagged()) return false;
   const cache = await caches.open(PKMN_CACHE_NAME);
-  const match = await cache.match(`${PKMN_ASSETS_BASE_URL}pokemon-icons/1.png`);
-  const hasData = localStorage.getItem('pkmn_pokemon_data') !== null;
-  return Boolean(match && hasData);
+  const match = await cache.match(`${PKMN_ASSETS_BASE_URL}pokedex-frame-1.png`);
+  return Boolean(match && localStorage.getItem(PKMN_DATA_KEY));
 }
 
 export async function installPokemonModule(
-  onProgress?: (p: InstallProgress) => void
+  onProgress?: (p: InstallProgress) => void,
 ): Promise<void> {
-  // 1. Lettura Manifest
-  onProgress?.({ stage: 'manifest', percent: 10, message: 'Verifica versione...' });
-  const manifestRes = await fetch(PKMN_MANIFEST_URL);
-  if (!manifestRes.ok) throw new Error('Impossibile recuperare il manifest di PKMN');
-  const manifest: PokemonManifest = await manifestRes.json();
+  onProgress?.({ stage: "manifest", percent: 5, message: "Verifica versione…" });
+  const manifest = JSON.parse(
+    new TextDecoder().decode(await fetchBytes("manifest.json")),
+  ) as PokemonManifest;
+  if (!manifest?.data?.pokemon || !manifest?.assets) throw new Error("Manifest non valido");
 
-  // 2. Download e verifica dati JSON
-  onProgress?.({ stage: 'data', percent: 25, message: 'Download catalogo Pokémon...' });
-  const [pkmnRes, itemsRes] = await Promise.all([
-    fetch(manifest.files.pokemonData.url),
-    fetch(manifest.files.itemsData.url),
-  ]);
-
+  onProgress?.({ stage: "data", percent: 15, message: "Download cataloghi Pokémon e strumenti…" });
   const [pkmnBuf, itemsBuf] = await Promise.all([
-    pkmnRes.arrayBuffer(),
-    itemsRes.arrayBuffer(),
+    fetchBytes(fileNameFromUrl(manifest.data.pokemon.url)),
+    fetchBytes(fileNameFromUrl(manifest.data.items.url)),
   ]);
+  await verify(pkmnBuf, manifest.data.pokemon.sha256, "catalogo Pokémon");
+  await verify(itemsBuf, manifest.data.items.sha256, "catalogo strumenti");
 
-  if ((await sha256Hex(pkmnBuf)) !== manifest.files.pokemonData.sha256) {
-    throw new Error('Integrità catalogo Pokémon fallita');
-  }
-  if ((await sha256Hex(itemsBuf)) !== manifest.files.itemsData.sha256) {
-    throw new Error('Integrità catalogo strumenti fallita');
-  }
+  onProgress?.({ stage: "assets-download", percent: 30, message: "Download icone…" });
+  const zip = await fetchBytes(fileNameFromUrl(manifest.assets.url), (loaded, total) => {
+    const size = total || manifest.assets.sizeBytes || 2_000_000;
+    const pct = 30 + Math.min(1, loaded / size) * 40;
+    onProgress?.({
+      stage: "assets-download",
+      percent: Math.round(pct),
+      message: `Download icone… ${(loaded / 1048576).toFixed(1)} MB`,
+    });
+  });
+  await verify(zip, manifest.assets.sha256, "pacchetto icone");
 
-  // Salvataggio cataloghi (LocalStorage o Dexie/IndexedDB)
-  localStorage.setItem('pkmn_pokemon_data', new TextDecoder().decode(pkmnBuf));
-  localStorage.setItem('pkmn_items_data', new TextDecoder().decode(itemsBuf));
-
-  // 3. Download archivio grafiche (~1.9 MB)
-  onProgress?.({ stage: 'assets-download', percent: 50, message: 'Download icone (~1.9 MB)...' });
-  const zipRes = await fetch(manifest.files.assetsPackage.url);
-  const zipBuf = await zipRes.arrayBuffer();
-
-  if ((await sha256Hex(zipBuf)) !== manifest.files.assetsPackage.sha256) {
-    throw new Error('Integrità pacchetto asset fallita');
-  }
-
-  // 4. Decompressione nella Cache API
-  onProgress?.({ stage: 'assets-extract', percent: 80, message: 'Estrazione 1.492 icone...' });
-  const unzipped = unzipSync(new Uint8Array(zipBuf));
+  onProgress?.({ stage: "assets-extract", percent: 75, message: "Estrazione icone…" });
+  const unzipped = unzipSync(zip);
+  const entries = Object.entries(unzipped).filter(([path]) => !path.endsWith("/"));
+  await caches.delete(PKMN_CACHE_NAME);
   const cache = await caches.open(PKMN_CACHE_NAME);
-
-  const putPromises: Promise<void>[] = [];
-  for (const [path, content] of Object.entries(unzipped)) {
-    if (!path.endsWith('/')) {
-      const mime = path.endsWith('.png') ? 'image/png' : 'application/octet-stream';
-      const response = new Response(content, {
-        headers: {
-          'Content-Type': mime,
-          'Content-Length': content.byteLength.toString(),
-          'Cache-Control': 'public, max-age=31536000, immutable',
-        },
-      });
-      putPromises.push(cache.put(`${PKMN_ASSETS_BASE_URL}${path}`, response));
-    }
+  let done = 0;
+  const BATCH = 100;
+  for (let i = 0; i < entries.length; i += BATCH) {
+    await Promise.all(
+      entries.slice(i, i + BATCH).map(([path, content]) =>
+        cache.put(
+          `${PKMN_ASSETS_BASE_URL}${path}`,
+          new Response(content as BufferSource, {
+            headers: {
+              "Content-Type": path.endsWith(".png") ? "image/png" : "application/octet-stream",
+              "Cache-Control": "public, max-age=31536000, immutable",
+            },
+          }),
+        ),
+      ),
+    );
+    done += Math.min(BATCH, entries.length - i);
+    onProgress?.({
+      stage: "assets-extract",
+      percent: Math.round(75 + (done / entries.length) * 23),
+      message: `Estrazione icone… ${done}/${entries.length}`,
+    });
   }
 
-  await Promise.all(putPromises);
-  localStorage.setItem('pkmn_installed_version', manifest.releaseTag);
-
-  onProgress?.({ stage: 'ready', percent: 100, message: 'Modulo installato con successo!' });
+  localStorage.setItem(PKMN_DATA_KEY, new TextDecoder().decode(pkmnBuf));
+  localStorage.setItem(PKMN_ITEMS_KEY, new TextDecoder().decode(itemsBuf));
+  localStorage.setItem(PKMN_VERSION_KEY, manifest.release);
+  onProgress?.({ stage: "ready", percent: 100, message: "Modulo installato" });
 }
 
 export async function uninstallPokemonModule(): Promise<void> {
-  await caches.delete(PKMN_CACHE_NAME);
-  localStorage.removeItem('pkmn_pokemon_data');
-  localStorage.removeItem('pkmn_items_data');
-  localStorage.removeItem('pkmn_installed_version');
+  if (typeof caches !== "undefined") await caches.delete(PKMN_CACHE_NAME);
+  localStorage.removeItem(PKMN_DATA_KEY);
+  localStorage.removeItem(PKMN_ITEMS_KEY);
+  localStorage.removeItem(PKMN_VERSION_KEY);
 }

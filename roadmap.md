@@ -1,4 +1,9 @@
 # Tasks
+- [x] Repair the Pokémon asset service-worker listener and anti-CORS download endpoint.
+- [x] Add the on-demand Pokémon module switch and installation progress to Settings.
+- [x] Grant at most one Pokémon/Ball reward per activity per day, only for today or yesterday.
+- [x] Add the Pokédex overlay and Ball inventory to the day view.
+- [x] Add reward-rule tests, run tests/typecheck, update docs and verify the preview.
 - [x] Darken battery body 20%, lighten empty cells 10%, limit new daily measurements to nine and verify.
 - [x] Remove the mood button caption, leaving only battery and emoji as requested.
 - [x] Refine popup order, extend diary to 999 characters, restore extreme battery outlines and improve contrast; verify flows.

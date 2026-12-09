@@ -17,6 +17,7 @@ import { Route as Icon512DotpngRouteImport } from './routes/icon-512[.]png'
 import { Route as AppCalendarioRouteImport } from './routes/_app.calendario'
 import { Route as AppGraficiRouteImport } from './routes/_app.grafici'
 import { Route as AppOggiRouteImport } from './routes/_app.oggi'
+import { Route as ApiPkmnDownloadRouteImport } from './routes/api/pkmn-download'
 import { Route as ApiShareRouteImport } from './routes/api/share'
 import { Route as ApiSyncRouteImport } from './routes/api/sync'
 import { Route as VTokenRouteImport } from './routes/v.$token'
@@ -61,6 +62,11 @@ const AppOggiRoute = AppOggiRouteImport.update({
   path: '/oggi',
   getParentRoute: () => AppRoute,
 } as any)
+const ApiPkmnDownloadRoute = ApiPkmnDownloadRouteImport.update({
+  id: '/api/pkmn-download',
+  path: '/api/pkmn-download',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiShareRoute = ApiShareRouteImport.update({
   id: '/api/share',
   path: '/api/share',
@@ -90,6 +96,7 @@ export interface FileRoutesByFullPath {
   '/calendario': typeof AppCalendarioRoute
   '/grafici': typeof AppGraficiRoute
   '/oggi': typeof AppOggiRoute
+  '/api/pkmn-download': typeof ApiPkmnDownloadRoute
   '/api/share': typeof ApiShareRoute
   '/api/sync': typeof ApiSyncRoute
   '/v/$token': typeof VTokenRoute
@@ -103,6 +110,7 @@ export interface FileRoutesByTo {
   '/calendario': typeof AppCalendarioRoute
   '/grafici': typeof AppGraficiRoute
   '/oggi': typeof AppOggiRoute
+  '/api/pkmn-download': typeof ApiPkmnDownloadRoute
   '/api/share': typeof ApiShareRoute
   '/api/sync': typeof ApiSyncRoute
   '/v/$token': typeof VTokenRoute
@@ -118,6 +126,7 @@ export interface FileRoutesById {
   '/_app/calendario': typeof AppCalendarioRoute
   '/_app/grafici': typeof AppGraficiRoute
   '/_app/oggi': typeof AppOggiRoute
+  '/api/pkmn-download': typeof ApiPkmnDownloadRoute
   '/api/share': typeof ApiShareRoute
   '/api/sync': typeof ApiSyncRoute
   '/v/$token': typeof VTokenRoute
@@ -133,6 +142,7 @@ export interface FileRouteTypes {
     | '/calendario'
     | '/grafici'
     | '/oggi'
+    | '/api/pkmn-download'
     | '/api/share'
     | '/api/sync'
     | '/v/$token'
@@ -146,6 +156,7 @@ export interface FileRouteTypes {
     | '/calendario'
     | '/grafici'
     | '/oggi'
+    | '/api/pkmn-download'
     | '/api/share'
     | '/api/sync'
     | '/v/$token'
@@ -160,6 +171,7 @@ export interface FileRouteTypes {
     | '/_app/calendario'
     | '/_app/grafici'
     | '/_app/oggi'
+    | '/api/pkmn-download'
     | '/api/share'
     | '/api/sync'
     | '/v/$token'
@@ -172,6 +184,7 @@ export interface RootRouteChildren {
   FaviconDotpngRoute: typeof FaviconDotpngRoute
   Icon192DotpngRoute: typeof Icon192DotpngRoute
   Icon512DotpngRoute: typeof Icon512DotpngRoute
+  ApiPkmnDownloadRoute: typeof ApiPkmnDownloadRoute
   ApiShareRoute: typeof ApiShareRoute
   ApiSyncRoute: typeof ApiSyncRoute
   VTokenRoute: typeof VTokenRoute
@@ -235,6 +248,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppOggiRouteImport
       parentRoute: typeof AppRoute
     }
+    '/api/pkmn-download': {
+      id: '/api/pkmn-download'
+      path: '/api/pkmn-download'
+      fullPath: '/api/pkmn-download'
+      preLoaderRoute: typeof ApiPkmnDownloadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/share': {
       id: '/api/share'
       path: '/api/share'
@@ -288,6 +308,7 @@ const rootRouteChildren: RootRouteChildren = {
   FaviconDotpngRoute: FaviconDotpngRoute,
   Icon192DotpngRoute: Icon192DotpngRoute,
   Icon512DotpngRoute: Icon512DotpngRoute,
+  ApiPkmnDownloadRoute: ApiPkmnDownloadRoute,
   ApiShareRoute: ApiShareRoute,
   ApiSyncRoute: ApiSyncRoute,
   VTokenRoute: VTokenRoute,

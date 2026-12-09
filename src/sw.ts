@@ -39,6 +39,15 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+const PKMN_CACHE = "pkmn-assets-v1";
+const PKMN_PREFIX = "/pkmn-assets/";
+
+async function handlePkmnAsset(request: Request): Promise<Response> {
+  const cache = await caches.open(PKMN_CACHE);
+  const cached = await cache.match(request, { ignoreSearch: true });
+  return cached ?? new Response("Not found", { status: 404 });
+}
+
 function normalizePath(url: URL): string {
   const path = url.pathname.replace(/\/+$/, "");
   return path === "" ? "/" : path;
@@ -78,6 +87,12 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Icone della Modalità Collezione: servite dalla cache scritta dall'installer.
+  if (url.pathname.startsWith(PKMN_PREFIX)) {
+    event.respondWith(handlePkmnAsset(request));
+    return;
+  }
   if (url.pathname.startsWith("/_serverFn") || url.pathname.startsWith("/api")) return;
 
   if (request.mode === "navigate") {
@@ -89,14 +104,6 @@ self.addEventListener("fetch", (event) => {
 
   if (["script", "style", "font", "image"].includes(request.destination)) {
     event.respondWith(handleAsset(request));
-// Nel Service Worker di Mood n Task (sw.js / workbox)
-self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-  if (url.pathname.startsWith('/pkmn-assets/')) {
-    event.respondWith(
-      caches.open('pkmn-assets-v1').then((cache) =>
-        cache.match(event.request).then((res) => res || fetch(event.request))
-      )
-    );
+    return;
   }
 });

@@ -1,3 +1,4 @@
+import type { PokemonEntry } from "./catalog";
 /** Etichette italiane e colori per rarità e tipi elementali del modulo Pokémon. */
 export interface BadgeStyle {
   label: string;
@@ -50,3 +51,21 @@ export function rarityStyle(tier: string): BadgeStyle {
 export function typeStyle(type: string): BadgeStyle {
   return TYPES[type.trim().toLowerCase()] ?? { label: type, ...FALLBACK };
 }
+
+const STAGE_LABELS: Record<string, string> = {
+  baby: "Baby",
+  base: "Base",
+  fase1: "Fase 1",
+  fase2: "Fase 2",
+};
+
+export function stageLabel(entry: PokemonEntry): string {
+  const labels = [STAGE_LABELS[entry.kinship.stage] ?? entry.kinship.stage ?? "Forma"];
+  if (entry.kinship.isMega) labels.push("Mega");
+  if (entry.kinship.isGigamax) labels.push("Gigamax");
+  if (entry.kinship.isAlternativeForm && !entry.kinship.isMega && !entry.kinship.isGigamax) {
+    labels.push("Forma alternativa");
+  }
+  return labels.join(" · ");
+}
+

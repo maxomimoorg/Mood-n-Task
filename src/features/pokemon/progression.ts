@@ -18,10 +18,8 @@ export interface ProgressionState {
   activeCartridge: string | null;
   /** Saldo di XP liberi da investire. */
   xp?: number;
-  /** XP investiti per collezionabile non ancora posseduto. */
-  assignedXp?: Record<string, number>;
-  /** Parte degli XP investiti proveniente dai duplicati, non rimborsabile. */
-  boundXp?: Record<string, number>;
+  /** Barra evolutiva dei Pokémon posseduti (XP da duplicati). */
+  evoXp?: Record<string, number>;
 }
 
 export type LockReason = "cartridge" | "lineage" | "item" | "letter";
@@ -166,50 +164,73 @@ export function setActiveCartridge<T extends ProgressionState>(state: T, id: str
   return { ...state, activeCartridge: id };
 }
 
-/** XP necessari per portare un collezionabile al 100%: (indice rarità + 1) × 100. */
+/** Soglia della barra evolutiva: 100 XP per i comuni, +100 per ogni grado di rarità. */
 export function xpCostForRarity(tier: string | undefined): number {
   return xpForRarity(tier) * 100;
 }
 
-export function assignedXpFor(state: ProgressionState, id: string): number {
-  return state.assignedXp?.[id] ?? 0;
+export function evoXpFor(state: ProgressionState, id: string): number {
+  return state.evoXp?.[id] ?? 0;
 }
 
-/** Avanzamento 0–1 verso l'ottenimento garantito. */
-export function xpProgress(state: ProgressionState, id: string, tier: string | undefined): number {
-  return Math.min(1, assignedXpFor(state, id) / xpCostForRarity(tier));
+/** Avanzamento 0–1 della barra evolutiva di un Pokémon posseduto. */
+export function evoProgress(state: ProgressionState, id: string, tier: string | undefined): number {
+  return Math.min(1, evoXpFor(state, id) / xpCostForRarity(tier));
 }
 
-/** Investe `amount` XP liberi; rifiuta se il saldo non basta, se già posseduto o già al 100%. */
-export function assignXp<T extends ProgressionState>(
-  state: T,
-  target: { id: string; rarityTier?: string; kind?: "pokemon" | "ball" | "item" },
-  amount: number,
-): T {
-  const free = state.xp ?? 0;
-  const owned =
-    target.kind === "ball" || target.kind === "item" ? 0 : (state.pokemon[target.id] ?? 0);
-  const current = assignedXpFor(state, target.id);
-  const missing = xpCostForRarity(target.rarityTier) - current;
-  if (!Number.isInteger(amount) || amount <= 0 || owned > 0 || missing <= 0 || free < amount)
-    return state;
-  const spent = Math.min(amount, missing);
-  return {
-    ...state,
-    xp: free - spent,
-    assignedXp: { ...state.assignedXp, [target.id]: current + spent },
-  };
+const childrenCache = new WeakMap<PokemonEntry[], Map<string, PokemonEntry[]>>();
+/** Evoluzioni dirette e forme alternative di ogni Pokémon, calcolate una volta per catalogo. */
+export function evolutionChildren(all: PokemonEntry[]): Map<string, PokemonEntry[]> {
+  const cached = childrenCache.get(all);
+  if (cached) return cached;
+  const canonical = canonicalForms(all);
+  const result = new Map<string, PokemonEntry[]>();
+  for (const entry of all) {
+    const parent = entry.kinship.isAlternativeForm ? canonical.get(entry.id)?.id : entry.evolvesFromId;
+    if (!parent || parent === entry.id) continue;
+    const list = result.get(parent) ?? [];
+    list.push(entry);
+    result.set(parent, list);
+  }
+  childrenCache.set(all, result);
+  return result;
 }
 
-/** Restituisce al saldo gli XP investiti su un collezionabile. */
-export function refundXp<T extends ProgressionState>(state: T, id: string): T {
-  const bound = Math.min(assignedXpFor(state, id), state.boundXp?.[id] ?? 0);
-  const refundable = assignedXpFor(state, id) - bound;
-  if (refundable <= 0) return state;
-  const assignedXp = { ...state.assignedXp };
-  if (bound > 0) assignedXp[id] = bound;
-  else delete assignedXp[id];
-  return { ...state, xp: (state.xp ?? 0) + refundable, assignedXp };
+/** Evoluzioni successive non ancora possedute: ricevono il boost della barra. */
+export function evolutionTargets(entry: PokemonEntry, state: ProgressionState, all: PokemonEntry[]): PokemonEntry[] {
+  return (evolutionChildren(all).get(entry.id) ?? []).filter((child) => !(state.pokemon[child.id] ?? 0));
+}
+
+/**
+ * Boost per evoluzione: ogni barra posseduta si divide in parti uguali fra i rami
+ * non posseduti. Il boost non aumenta mai la probabilità del Pokémon stesso.
+ */
+export function evolutionBoosts(state: ProgressionState, all: PokemonEntry[]): Map<string, { boost: number; contributors: string[] }> {
+  const byId = new Map(all.map((p) => [p.id, p]));
+  const result = new Map<string, { boost: number; contributors: string[] }>();
+  for (const [id, value] of Object.entries(state.evoXp ?? {})) {
+    const entry = byId.get(id);
+    if (!entry || value <= 0 || !(state.pokemon[id] ?? 0)) continue;
+    const targets = evolutionTargets(entry, state, all);
+    if (targets.length === 0) continue;
+    const share = evoProgress(state, id, entry.rarityTier) / targets.length;
+    for (const target of targets) {
+      const row = result.get(target.id) ?? { boost: 0, contributors: [] };
+      row.boost += share;
+      row.contributors.push(id);
+      result.set(target.id, row);
+    }
+  }
+  return result;
+}
+
+/** Aggiunge XP alla barra di un Pokémon; l'eccedenza oltre la soglia va al saldo libero. */
+export function addEvoXp<T extends ProgressionState>(state: T, entry: PokemonEntry, amount: number): T {
+  const cap = xpCostForRarity(entry.rarityTier);
+  const current = evoXpFor(state, entry.id);
+  const bar = Math.min(cap, current + Math.max(0, amount));
+  const excess = current + Math.max(0, amount) - bar;
+  return { ...state, xp: (state.xp ?? 0) + excess, evoXp: { ...state.evoXp, [entry.id]: bar } };
 }
 
 /** Peso di estrazione: base + percentuale investita × peso totale del gruppo. */
@@ -229,25 +250,6 @@ export function ballForCatch(balls: Record<string, number>): string | null {
     }
   }
   return best;
-}
-
-/** Tutti gli stadi successivi e le forme alternative raggiungibili, senza cicli. */
-export function duplicateXpTargets(entry: PokemonEntry, state: ProgressionState, all: PokemonEntry[], evolutions: ItemEvolution[]): PokemonEntry[] {
-  const canonical = canonicalForms(all);
-  const descendants = new Set<string>([entry.id]);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const candidate of all) {
-      if (descendants.has(candidate.id)) continue;
-      const base = canonical.get(candidate.id);
-      if ((candidate.evolvesFromId && descendants.has(candidate.evolvesFromId)) || (candidate.kinship.isAlternativeForm && base && descendants.has(base.id))) {
-        descendants.add(candidate.id);
-        changed = true;
-      }
-    }
-  }
-  return all.filter(p => p.id !== entry.id && descendants.has(p.id) && !(state.pokemon[p.id] ?? 0) && lockReasons(p, state, all, evolutions, canonical).length === 0);
 }
 
 export function percentLabel(value: number): string {

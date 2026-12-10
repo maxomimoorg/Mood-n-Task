@@ -6,7 +6,7 @@ import {
   AccordionContent,
 } from "@/components/ui/accordion";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, BarChart3, ShoppingCart, RotateCcw, Search } from "lucide-react";
+import { ArrowDown, BarChart3, ShoppingCart, Search } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -14,21 +14,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CartridgeSlot } from "./CartridgeSlot";
+import { CartridgeSlot, cartridgeLabel } from "./CartridgeSlot";
+import { toast } from "sonner";
+import { cachedRewardChances, scheduleChanceRefresh, PKMN_CHANCES_EVENT } from "./chances";
+import { stageLabel } from "./labels";
 import { StarterOnboarding } from "./StarterOnboarding";
 import {
   percentLabel,
   canonicalForms,
   regionForCartridge,
-  assignedXpFor,
-  assignXp,
   lockReasons,
   pokemonGeneration,
-  refundXp,
   setActiveCartridge,
   startAdventure,
   xpCostForRarity,
-  xpProgress,
+  evoProgress,
+  evoXpFor,
   RARITY_ORDER,
   type LockReason,
 } from "./progression";
@@ -82,6 +83,19 @@ export function PokemonCollection() {
   const [collection, setCollection] = useState<CollectionState>(emptyCollection);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [chances, setChances] = useState<Map<string, number>>(() => new Map());
+  useEffect(() => {
+    const sync = () => setChances(cachedRewardChances());
+    sync();
+    window.addEventListener(PKMN_CHANCES_EVENT, sync);
+    return () => window.removeEventListener(PKMN_CHANCES_EVENT, sync);
+  }, []);
+  const chanceLabel = (id: string) => percentLabel(chances.get(id) ?? 0);
+  const changeCartridge = (id: string | null) => {
+    update((state) => setActiveCartridge(state, id));
+    toast(id ? `${cartridgeLabel(id).replace(" · ", " (")}) inserita` : "Cartuccia espulsa • drop limitato a sfere e strumenti");
+    scheduleChanceRefresh();
+  };
   const onboardingChecked = useRef(false);
   const update = (change: (state: CollectionState) => CollectionState) => {
     const storage = window.localStorage;
@@ -163,7 +177,7 @@ export function PokemonCollection() {
         ...(entry.types.length > 0
           ? ([["Tipo", <TypeBadges types={entry.types} />]] as [string, ReactNode][])
           : []),
-        ["Probabilità", percentLabel(entry.dropRatePercent ?? 0)],
+        ["Probabilità", chanceLabel(entry.id)],
         ["Stato", owned ? "Ottenuto" : "Non ancora trovato"],
         ...(entry.id === "egg" ? [["Effetto", "Sblocca i Pokémon Baby. Unico: viene consumato alla prima cattura di un Baby."]] as [string, ReactNode][] : []),
         ...(entry.kinship.stage === "baby" ? [["Requisito", "Un Uovo Pokémon, consumato alla cattura."]] as [string, ReactNode][] : []),
@@ -251,11 +265,11 @@ export function PokemonCollection() {
           activeId={collection.activeCartridge}
           owned={collection.items}
           items={items}
-          onChange={(id) => update((state) => setActiveCartridge(state, id))}
+          onChange={changeCartridge}
         />
         <div className="flex shrink-0 flex-col justify-center rounded-lg border border-border bg-card px-2 py-1 text-right">
           <span className="text-[10px] uppercase leading-none tracking-wide text-muted-foreground">
-            XP liberi
+            XP
           </span>
           <span
             className="text-sm font-semibold leading-tight text-foreground"
@@ -388,7 +402,7 @@ export function PokemonCollection() {
                       title: entry.displayName,
                       rows: [
                         ["Rarità", <RarityBadge tier={entry.rarityTier ?? ""} />],
-                        ["Probabilità", percentLabel(entry.dropRatePercent ?? 0)],
+                        ["Probabilità", chanceLabel(entry.id)],
                         ...inventoryInfoRows(entry),
                         ...(inventoryTab === "cartridges" ? [["Stato", owned ? "Ottenuta" : "Non ottenuta"], ["Duplicati", "Cartuccia unica: XP doppi, nessuna copia aggiuntiva."]] as [string, ReactNode][] : [[inventoryTab === "balls" ? "Possedute" : "Posseduti", String(count)]] as [string, ReactNode][]),
                       ],
@@ -423,21 +437,15 @@ export function PokemonCollection() {
           evolutionLine={evolutionLine}
           ownedPokemon={collection.pokemon}
           xpPanel={
-            detail.pokemon && !detail.owned
+            detail.pokemon && detail.owned
               ? {
                   free: collection.xp,
-                  assigned: assignedXpFor(collection, detail.pokemon.id),
-                  bound: collection.boundXp[detail.pokemon.id] ?? 0,
+                  assigned: evoXpFor(collection, detail.pokemon.id),
+                  bound: 0,
                   cost: xpCostForRarity(detail.pokemon.rarityTier),
-                  progress: xpProgress(collection, detail.pokemon.id, detail.pokemon.rarityTier),
-                  onAssign: (amount) => {
-                    const target = detail.pokemon;
-                    if (target) update((state) => assignXp(state, target, amount));
-                  },
-                  onRefund: () => {
-                    const target = detail.pokemon;
-                    if (target) update((state) => refundXp(state, target.id));
-                  },
+                  progress: evoProgress(collection, detail.pokemon.id, detail.pokemon.rarityTier),
+                  onAssign: () => {},
+                  onRefund: () => {},
                 }
               : null
           }
@@ -450,7 +458,7 @@ export function PokemonCollection() {
         open={onboardingOpen}
         pokemon={pokemon}
         onStart={(regionId, starterId) =>
-          update((state) => startAdventure(state, regionId, starterId))
+          { update((state) => startAdventure(state, regionId, starterId)); scheduleChanceRefresh(); }
         }
         onClose={() => setOnboardingOpen(false)}
       />
@@ -518,7 +526,7 @@ function StatsDialog({
         <DialogHeader>
           <DialogTitle>Statistiche</DialogTitle>
           <DialogDescription>
-            {totalBalls} Sfere nello zaino · {xp} XP liberi
+            {totalBalls} Sfere nello zaino · {xp} XP
           </DialogDescription>
         </DialogHeader>
         <ul className="space-y-2">
@@ -598,23 +606,6 @@ interface SpriteDetail {
   inventory?: { entry: BallEntry | ItemEntry; kind: "ball" | "item" };
   title: string;
   rows: [string, ReactNode][];
-}
-
-const STAGE_LABELS: Record<string, string> = {
-  baby: "Baby",
-  base: "Base",
-  fase1: "Fase 1",
-  fase2: "Fase 2",
-};
-
-function stageLabel(entry: PokemonEntry): string {
-  const labels = [STAGE_LABELS[entry.kinship.stage] ?? entry.kinship.stage ?? "Forma"];
-  if (entry.kinship.isMega) labels.push("Mega");
-  if (entry.kinship.isGigamax) labels.push("Gigamax");
-  if (entry.kinship.isAlternativeForm && !entry.kinship.isMega && !entry.kinship.isGigamax) {
-    labels.push("Forma alternativa");
-  }
-  return labels.join(" · ");
 }
 
 function dexLabel(dexNumber: number): string {
@@ -826,11 +817,11 @@ function SpriteLightbox({
         {xpPanel ? (
           <section
             className="w-full max-w-xs cursor-default rounded-lg border border-border bg-card p-3"
-            aria-label="Investi XP"
+            aria-label="Barra evolutiva"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-foreground">XP investiti</span>
+              <span className="font-medium text-foreground">Barra evolutiva</span>
               <span className="text-muted-foreground" data-testid="xp-progress">
                 {xpPanel.assigned}/{xpPanel.cost} · {Math.round(xpPanel.progress * 100)}%
               </span>
@@ -848,33 +839,8 @@ function SpriteLightbox({
                 style={{ width: `${xpPanel.progress * 100}%` }}
               />
             </div>
-            <div className="mt-2 grid grid-cols-[1fr_1fr_1fr_auto] gap-1">
-              {[1, 10, 100].map((amount) => (
-                <Button
-                  key={amount}
-                  size="sm"
-                  variant="secondary"
-                  className="h-7 px-1 text-xs"
-                  disabled={xpPanel.free < amount || xpPanel.progress >= 1}
-                  onClick={() => xpPanel.onAssign(amount)}
-                >
-                  +{amount} XP
-                </Button>
-              ))}
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 px-2"
-                aria-label="Restituisci XP"
-                disabled={xpPanel.assigned <= xpPanel.bound}
-                onClick={xpPanel.onRefund}
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              </Button>
-            </div>
             <p className="mt-1 text-[11px] text-muted-foreground">
-              Saldo: {xpPanel.free} XP. Al 100% l'estrazione lo garantisce se sbloccato.
-              {xpPanel.bound > 0 ? ` ${xpPanel.bound} XP da duplicati: non rimborsabili, consumati alla cattura.` : ""}
+              XP: {xpPanel.free}. La barra si riempie con i duplicati e aumenta la probabilità delle evoluzioni non ancora ottenute.
             </p>
           </section>
         ) : null}

@@ -13,13 +13,14 @@ import {
 } from "./catalog";
 import {
   balancedRewardWeights,
-  duplicateXpTargets,
+  addEvoXp,
   boostedWeight,
   consumedOnCatch,
+  evolutionBoosts,
   obtainablePokemon,
   xpForRarity,
-  xpProgress,
 } from "./progression";
+import { isLineComplete } from "./evolution";
 
 export const PKMN_COLLECTION_KEY = "pkmn_collection_v1";
 export const PKMN_COLLECTION_EVENT = "pkmn:collection-changed";
@@ -33,9 +34,8 @@ export interface CollectionState {
   /** Cartuccia inserita (id oggetto) o null se lo slot è vuoto. */
   activeCartridge: string | null;
   xp: number;
-  /** XP investiti sui collezionabili non ancora posseduti. */
-  assignedXp: Record<string, number>;
-  boundXp: Record<string, number>;
+  /** Barra evolutiva per Pokémon posseduto (XP dei duplicati). */
+  evoXp: Record<string, number>;
 }
 
 export interface PokemonReward {
@@ -45,6 +45,9 @@ export interface PokemonReward {
   file: string;
   xp: number;
   duplicate: boolean;
+  /** Sfere consumate alla cattura (id). */
+  ballsUsed?: string[];
+  lineCompleted?: boolean;
 }
 
 export interface RewardInput {
@@ -72,8 +75,7 @@ export function emptyCollection(): CollectionState {
     items: {},
     activeCartridge: null,
     xp: 0,
-    assignedXp: {},
-    boundXp: {},
+    evoXp: {},
   };
 }
 
@@ -100,7 +102,9 @@ function counts(value: unknown): Record<string, number> {
 export function parseCollection(raw: string | null): CollectionState {
   if (!raw) return emptyCollection();
   try {
-    const value = JSON.parse(raw) as Partial<CollectionState>;
+    const value = JSON.parse(raw) as Partial<CollectionState> & { assignedXp?: unknown };
+    // Migrazione: gli XP investiti manualmente tornano nel saldo libero.
+    const legacyXp = Object.values(counts(value.assignedXp)).reduce((sum, n) => sum + n, 0);
     const claims: Record<string, true> = {};
     if (value.claims && typeof value.claims === "object" && !Array.isArray(value.claims)) {
       for (const [key, claimed] of Object.entries(value.claims)) {
@@ -115,11 +119,10 @@ export function parseCollection(raw: string | null): CollectionState {
       items: Object.fromEntries(Object.entries(counts(value.items)).map(([id, count]) => [id, id.startsWith("cartridge-") || id === "egg" ? 1 : count])),
       activeCartridge: typeof value.activeCartridge === "string" ? value.activeCartridge : null,
       xp:
-        typeof value.xp === "number" && Number.isFinite(value.xp) && value.xp > 0
+        (typeof value.xp === "number" && Number.isFinite(value.xp) && value.xp > 0
           ? Math.floor(value.xp)
-          : 0,
-      assignedXp: counts(value.assignedXp),
-      boundXp: Object.fromEntries(Object.entries(counts(value.boundXp)).map(([id, count]) => [id, Math.min(count, counts(value.assignedXp)[id] ?? 0)]).filter(([, count]) => Number(count) > 0)),
+          : 0) + legacyXp,
+      evoXp: counts(value.evoXp),
     };
   } catch {
     return emptyCollection();
@@ -173,6 +176,46 @@ function decrement(record: Record<string, number>, id: string): void {
   else delete record[id];
 }
 
+type WeightedReward =
+  | (BallEntry & { kind: "ball"; categoryKey: string })
+  | (ItemEntry & { kind: "item"; dropRatePercent: number; categoryKey: string })
+  | (PokemonEntry & { kind: "pokemon"; categoryKey: string });
+
+/** Pool reale con pesi finali (tier bilanciati, affinità sfere, boost evolutivi). */
+export function rewardPool(state: CollectionState, input: Omit<RewardInput, "day" | "activityId" | "today" | "random">) {
+  const evolutions = input.itemEvolutions ?? [];
+  const pokemonPool = obtainablePokemon(input.pokemon, state, evolutions);
+  const ballContributions = new Map(pokemonPool.map((entry) => [entry.id, contributingBalls(entry, state, input.pokemon, evolutions)]));
+  const boosts = evolutionBoosts(state, input.pokemon);
+  const boostOf = (id: string) => ((state.pokemon[id] ?? 0) > 0 ? 0 : boosts.get(id)?.boost ?? 0);
+  const weighted = balancedRewardWeights<WeightedReward>([
+    ...input.balls.map((e) => ({ ...e, kind: "ball" as const, categoryKey: "ball" })),
+    ...(input.items ?? []).map((e) => ({ ...e, dropRatePercent: e.dropRatePercent ?? 0, kind: "item" as const, categoryKey: isCartridge(e) ? "cartridge" : "item" })),
+    ...pokemonPool.map((e) => ({ ...e, kind: "pokemon" as const, categoryKey: "pokemon" })),
+  ]);
+  const poolTotal = weighted.filter((e) => e.kind === "pokemon").reduce((sum, e) => sum + e.dropRatePercent, 0);
+  // Un'evoluzione con boost pieno (100%) è garantita.
+  const guaranteed = pokemonPool.find((entry) => boostOf(entry.id) >= 1) ?? null;
+  const entries = weighted.map((entry) => ({
+    ...entry,
+    dropRatePercent: entry.kind === "pokemon"
+      ? boostedWeight(entry.dropRatePercent, boostOf(entry.id), poolTotal) *
+        (ballContributions.get(entry.id) ?? []).reduce((w, ball) => w * ball.multiplier, 1)
+      : entry.dropRatePercent,
+  })) as WeightedReward[];
+  return { entries, guaranteed, ballContributions, boosts };
+}
+
+/** Probabilità effettive (0–100) normalizzate sul pool reale. */
+export function rewardChances(state: CollectionState, input: Omit<RewardInput, "day" | "activityId" | "today" | "random">): Map<string, number> {
+  const { entries, guaranteed } = rewardPool(state, input);
+  if (guaranteed) return new Map([[guaranteed.id, 100]]);
+  const total = entries.reduce((sum, e) => sum + e.dropRatePercent, 0);
+  const result = new Map<string, number>();
+  for (const e of entries) result.set(e.id, total > 0 ? (e.dropRatePercent / total) * 100 : 0);
+  return result;
+}
+
 /** Logica pura: la chiave giorno+attività rende la ricompensa idempotente. */
 export function grantActivityReward(state: CollectionState, input: RewardInput): GrantResult {
   const noReward = { state, reward: null };
@@ -181,42 +224,13 @@ export function grantActivityReward(state: CollectionState, input: RewardInput):
   if (state.claims[claim]) return noReward;
 
   const random = input.random ?? Math.random;
-  const otherEntries = [
-    ...input.balls.map((entry) => ({ ...entry, kind: "ball" as const })),
-    ...(input.items ?? []).map((entry) => ({
-      ...entry,
-      dropRatePercent: entry.dropRatePercent ?? 0,
-      kind: "item" as const,
-    })),
-  ];
-  const pokemonPool = obtainablePokemon(input.pokemon, state, input.itemEvolutions ?? []);
-  const ballContributions = new Map(
-    pokemonPool.map((entry) => [
-      entry.id,
-      contributingBalls(entry, state, input.pokemon, input.itemEvolutions ?? []),
-    ]),
-  );
-  const progressOf = (entry: PokemonEntry) =>
-    (state.pokemon[entry.id] ?? 0) > 0 ? 0 : xpProgress(state, entry.id, entry.rarityTier);
-  // Un Pokémon estraibile al 100% di XP investiti è garantito.
-  const guaranteed = pokemonPool.find((entry) => progressOf(entry) >= 1);
-  const weighted = balancedRewardWeights([
-    ...otherEntries.map(e => ({ ...e, categoryKey: e.kind === "ball" ? "ball" : "category" in e && isCartridge(e) ? "cartridge" : "item" })),
-    ...pokemonPool.map(e => ({ ...e, kind: "pokemon" as const, categoryKey: "pokemon" })),
-  ]);
-  const poolTotal = weighted.filter(e => e.kind === "pokemon").reduce((sum, e) => sum + e.dropRatePercent, 0);
-  const selected = guaranteed
-    ? { ...guaranteed, kind: "pokemon" as const }
-    : weightedPick(weighted.map(entry => ({
-        ...entry,
-        dropRatePercent: entry.kind === "pokemon"
-          ? boostedWeight(entry.dropRatePercent, (state.pokemon[entry.id] ?? 0) > 0 ? 0 : xpProgress(state, entry.id, entry.rarityTier), poolTotal) *
-            (ballContributions.get(entry.id) ?? []).reduce((weight, ball) => weight * ball.multiplier, 1)
-          : entry.dropRatePercent,
-      })), random);
+  const { entries, guaranteed, ballContributions, boosts } = rewardPool(state, input);
+  const selected: WeightedReward | null = guaranteed
+    ? { ...guaranteed, kind: "pokemon", categoryKey: "pokemon" }
+    : weightedPick(entries, random);
   if (!selected) return noReward;
 
-  const uniqueItem = selected.kind === "item" && (("category" in selected && isCartridge(selected)) || selected.id === "egg");
+  const uniqueItem = selected.kind === "item" && (isCartridge(selected) || selected.id === "egg");
   const duplicate = selected.kind === "pokemon" ? (state.pokemon[selected.id] ?? 0) > 0 : uniqueItem && (state.items[selected.id] ?? 0) > 0;
   const baseXp = xpForRarity(selected.rarityTier);
   const reward: PokemonReward = {
@@ -224,45 +238,47 @@ export function grantActivityReward(state: CollectionState, input: RewardInput):
     id: selected.id,
     name: selected.displayName,
     file: selected.file,
+    // Duplicato: rarità × 2, sempre pari.
     xp: duplicate ? baseXp * 2 : baseXp,
     duplicate,
   };
-  const next: CollectionState = {
+  let next: CollectionState = {
     claims: { ...state.claims, [claim]: true },
     pokemon: { ...state.pokemon },
     balls: { ...state.balls },
     items: { ...state.items },
     activeCartridge: state.activeCartridge,
     xp: state.xp + reward.xp,
-    assignedXp: { ...state.assignedXp },
-    boundXp: { ...state.boundXp },
+    evoXp: { ...state.evoXp },
     favorites: { ...state.favorites },
   };
   if (reward.kind === "ball") next.balls[reward.id] = (next.balls[reward.id] ?? 0) + 1;
   else if (reward.kind === "item") next.items[reward.id] = uniqueItem ? 1 : (next.items[reward.id] ?? 0) + 1;
   else {
-    for (const ball of ballContributions.get(selected.id) ?? []) decrement(next.balls, ball.id);
+    const entry = selected as PokemonEntry;
+    const used = (ballContributions.get(entry.id) ?? []).map((ball) => ball.id).filter((id) => (next.balls[id] ?? 0) > 0);
+    for (const id of used) decrement(next.balls, id);
+    reward.ballsUsed = used;
     if (duplicate) {
-      next.pokemon[reward.id] = 1;
-      const entry = input.pokemon.find(p => p.id === reward.id);
-      const targets = entry ? duplicateXpTargets(entry, state, input.pokemon, input.itemEvolutions ?? []) : [];
-      if (targets.length) {
-        next.xp -= reward.xp;
-        for (const target of targets) {
-          next.assignedXp[target.id] = (next.assignedXp[target.id] ?? 0) + reward.xp;
-          next.boundXp[target.id] = (next.boundXp[target.id] ?? 0) + reward.xp;
-        }
-      }
+      // 50% al saldo, 50% alla barra evolutiva del Pokémon.
+      const half = reward.xp / 2;
+      next.xp -= half;
+      next = addEvoXp(next, entry, half);
       return { state: next, reward };
     }
-    next.pokemon[reward.id] = 1;
-    delete next.assignedXp[reward.id];
-    delete next.boundXp[reward.id];
-    const entry = input.pokemon.find((p) => p.id === reward.id);
-    for (const used of entry ? consumedOnCatch(entry, input.itemEvolutions ?? []) : []) {
-      if (used === "egg") { delete next.pokemon["egg"]; delete next.items["egg"]; }
-      else decrement(next.items, used);
+    next.pokemon[entry.id] = 1;
+    for (const item of consumedOnCatch(entry, input.itemEvolutions ?? [])) {
+      if (item === "egg") { delete next.pokemon["egg"]; delete next.items["egg"]; }
+      else decrement(next.items, item);
     }
+    // Eredità: le barre che hanno dato il boost passano al nuovo Pokémon.
+    const boost = boosts.get(entry.id);
+    if (boost && boost.boost > 0) {
+      let inherited = 0;
+      for (const id of boost.contributors) { inherited += next.evoXp[id] ?? 0; delete next.evoXp[id]; }
+      next = addEvoXp(next, entry, inherited);
+    }
+    reward.lineCompleted = isLineComplete(entry, input.pokemon, next.pokemon);
   }
   return { state: next, reward };
 }

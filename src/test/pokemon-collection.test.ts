@@ -138,6 +138,6 @@ describe("ricompense della Collezione Pokémon", () => {
       balls: { "poke-ball": 3 },
     }));
     expect(grantActivityReward(restored, input("2026-12-09")).reward).toBeNull();
-    expect(restored.pokemon["bulbasaur"]).toBe(2);
+    expect(restored.pokemon["bulbasaur"]).toBe(1);
   });
 });

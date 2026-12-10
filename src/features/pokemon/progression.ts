@@ -1,4 +1,4 @@
-import type { ItemEvolution, PokemonEntry } from "./catalog";
+import { isSecret, type ItemEvolution, type PokemonEntry } from "./catalog";
 import { REGIONS } from "./catalogInfo";
 
 export const PROFS_LETTER_ID = "profs-letter";
@@ -20,6 +20,8 @@ export interface ProgressionState {
   xp?: number;
   /** XP investiti per collezionabile non ancora posseduto. */
   assignedXp?: Record<string, number>;
+  /** Parte degli XP investiti proveniente dai duplicati, non rimborsabile. */
+  boundXp?: Record<string, number>;
 }
 
 export type LockReason = "cartridge" | "lineage" | "item" | "letter";
@@ -90,7 +92,9 @@ export function lockReasons(
 ): LockReason[] {
   const reasons: LockReason[] = [];
   const owns = (id: string) => (state.pokemon[id] ?? 0) > 0;
+  if (isSecret(entry)) return activeGeneration(state) === null ? ["cartridge"] : [];
   if (activeGeneration(state) !== pokemonGeneration(entry)) reasons.push("cartridge");
+  if (entry.kinship.stage === "baby" && (state.pokemon["egg"] ?? state.items["egg"] ?? 0) < 1) reasons.push("item");
   const stage = entry.kinship.stage;
   let lineage = false;
   if ((stage === "fase1" || stage === "fase2") && entry.evolvesFromId && !owns(entry.evolvesFromId))
@@ -119,7 +123,7 @@ export function obtainablePokemon(
   if (generation === null) return [];
   const canonical = canonicalForms(all);
   return all.filter((entry) => {
-    if (pokemonGeneration(entry) !== generation) return false;
+    if (!isSecret(entry) && pokemonGeneration(entry) !== generation) return false;
     if ((state.pokemon[entry.id] ?? 0) > 0) return true;
     return lockReasons(entry, state, all, itemEvolutions, canonical).length === 0;
   });
@@ -131,6 +135,7 @@ export function consumedOnCatch(entry: PokemonEntry, itemEvolutions: ItemEvoluti
   const item = requiredEvolutionItem(entry, itemEvolutions);
   if (item) consumed.push(item);
   if (isStarterEntry(entry)) consumed.push(PROFS_LETTER_ID);
+  if (entry.kinship.stage === "baby" && !consumed.includes("egg")) consumed.push("egg");
   return consumed;
 }
 
@@ -148,7 +153,7 @@ export function startAdventure<T extends ProgressionState>(
   if (Object.keys(state.pokemon).length > 0) return state;
   if (!startersForRegion(regionId).includes(starterId)) return state;
   const cartridge = cartridgeId(regionId);
-  const items = { ...state.items, [cartridge]: Math.max(1, state.items[cartridge] ?? 0) };
+  const items = { ...state.items, [cartridge]: 1 };
   const letters = (items[PROFS_LETTER_ID] ?? 0) - 1;
   if (letters > 0) items[PROFS_LETTER_ID] = letters;
   else delete items[PROFS_LETTER_ID];
@@ -198,11 +203,13 @@ export function assignXp<T extends ProgressionState>(
 
 /** Restituisce al saldo gli XP investiti su un collezionabile. */
 export function refundXp<T extends ProgressionState>(state: T, id: string): T {
-  const current = assignedXpFor(state, id);
-  if (current <= 0) return state;
+  const bound = Math.min(assignedXpFor(state, id), state.boundXp?.[id] ?? 0);
+  const refundable = assignedXpFor(state, id) - bound;
+  if (refundable <= 0) return state;
   const assignedXp = { ...state.assignedXp };
-  delete assignedXp[id];
-  return { ...state, xp: (state.xp ?? 0) + current, assignedXp };
+  if (bound > 0) assignedXp[id] = bound;
+  else delete assignedXp[id];
+  return { ...state, xp: (state.xp ?? 0) + refundable, assignedXp };
 }
 
 /** Peso di estrazione: base + percentuale investita × peso totale del gruppo. */
@@ -222,4 +229,48 @@ export function ballForCatch(balls: Record<string, number>): string | null {
     }
   }
   return best;
+}
+
+/** Tutti gli stadi successivi e le forme alternative raggiungibili, senza cicli. */
+export function duplicateXpTargets(entry: PokemonEntry, state: ProgressionState, all: PokemonEntry[], evolutions: ItemEvolution[]): PokemonEntry[] {
+  const canonical = canonicalForms(all);
+  const descendants = new Set<string>([entry.id]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const candidate of all) {
+      if (descendants.has(candidate.id)) continue;
+      const base = canonical.get(candidate.id);
+      if ((candidate.evolvesFromId && descendants.has(candidate.evolvesFromId)) || (candidate.kinship.isAlternativeForm && base && descendants.has(base.id))) {
+        descendants.add(candidate.id);
+        changed = true;
+      }
+    }
+  }
+  return all.filter(p => p.id !== entry.id && descendants.has(p.id) && !(state.pokemon[p.id] ?? 0) && lockReasons(p, state, all, evolutions, canonical).length === 0);
+}
+
+export function percentLabel(value: number): string {
+  return `${new Intl.NumberFormat("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 4 }).format(value)}%`;
+}
+
+/** Quote di tier condivise; ogni categoria disponibile riceve la stessa quota del tier. */
+export const DROP_TIER_WEIGHTS: Record<string, number> = { common: 60, uncommon: 25, rare: 10, "ultra-rare": 4, legendary: 0.9, mythical: 0.1 };
+export function balancedRewardWeights<T extends { rarityTier?: string; dropRatePercent: number; categoryKey: string }>(entries: T[]): T[] {
+  const groups = new Map<string, T[]>();
+  for (const e of entries) {
+    const key = `${e.rarityTier || "common"}:${e.categoryKey}`;
+    const group = groups.get(key) ?? [];
+    group.push(e); groups.set(key, group);
+  }
+  return entries.map(e => {
+    const tier = e.rarityTier || "common";
+    const group = groups.get(`${tier}:${e.categoryKey}`) ?? [];
+    const total = group.reduce((sum, row) => sum + row.dropRatePercent, 0);
+    const categoryCount = [...groups.keys()].filter(key => key.startsWith(`${tier}:`)).length;
+    // Segreti con peso zero nel catalogo originale ricevono un peso di specie medio.
+    const mean = total > 0 ? total / Math.max(1, group.filter(row => row.dropRatePercent > 0).length) : 1;
+    const effectiveTotal = group.reduce((sum, row) => sum + (row.dropRatePercent || mean), 0);
+    return { ...e, dropRatePercent: (DROP_TIER_WEIGHTS[tier] ?? 60) / Math.max(1, categoryCount) * (e.dropRatePercent || mean) / effectiveTotal };
+  });
 }

@@ -144,13 +144,13 @@ describe("regioni e forme canoniche", () => {
     expect(groups[8]?.entries.map((e) => e.id)).toEqual(["sprigatito"]);
     expect(groups[0]?.columns).toBe(getGridColumns(2));
   });
-  it("ordina i preferiti solo all’interno della loro regione", () => {
+  it("mantiene l’ordine numerico regionale anche con preferiti", () => {
     const groups = regionalGrids(
       [squirtle, mon("wartortle", 8), mon("chikorita", 152)],
       {},
       { wartortle: true, chikorita: true },
     );
-    expect(groups[0]?.entries.map((e) => e.id)).toEqual(["wartortle", "squirtle"]);
+    expect(groups[0]?.entries.map((e) => e.id)).toEqual(["squirtle", "wartortle"]);
     expect(groups[1]?.entries.map((e) => e.id)).toEqual(["chikorita"]);
   });
   it("risolve la forma canonica con la mappa precalcolata", () => {

@@ -179,14 +179,13 @@
   --pkmn-notice: oklch(0.08 0 0 / 90%);
   --pkmn-notice-text: oklch(0.98 0 0);
   --pkmn-notice-border: oklch(0.8 0 0 / 50%);
-  --pkmn-lock-shadow: oklch(0 0 0 / 70%);
+  --pkmn-cloud-shadow: oklch(0 0 0 / 35%);
   --pkmn-heart-outline: oklch(0 0 0);
   --pkmn-heart-empty: oklch(0.8 0 0);
   --pkmn-heart-fill: oklch(0.65 0.29 350);
 }
-.pkmn-locked {
-  background: var(--pkmn-lock-shadow);
-}
+.pkmn-locked-sprite { filter: brightness(0.35) grayscale(100%); }
+.pkmn-obtainable { opacity: 0.2; filter: saturate(1.05); }
 .pkmn-heart {
   width: 24px;
   height: 24px;
@@ -209,67 +208,45 @@
   z-index: 80;
   pointer-events: none;
 }
-.pkmn-capture-banner,
-.pkmn-capture-splash {
+.pkmn-capture-cloud {
   pointer-events: auto;
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(390px, calc(100% - 32px));
+  min-height: 178px;
+  height: auto;
+  padding: 106px 24px 22px;
+  display: block;
+  white-space: normal;
+  border: 0;
+  border-radius: 0;
   color: var(--pkmn-notice-text);
+  background: transparent;
+  isolation: isolate;
+  animation: pkmn-cloud-in 300ms ease-out;
+}
+.pkmn-capture-cloud:hover { background: transparent; }
+.pkmn-capture-cloud::before {
+  content: "";
+  position: absolute; inset: 0;
+  z-index: -1;
   background: var(--pkmn-notice);
   border: 1px solid var(--pkmn-notice-border);
+  border-radius: 48% 48% 25% 25% / 70% 70% 35% 35%;
+  mask: radial-gradient(ellipse 18% 38% at 50% 38%, var(--foreground) 98%, transparent 100%), radial-gradient(ellipse 22% 32% at 30% 52%, var(--foreground) 98%, transparent 100%), radial-gradient(ellipse 22% 32% at 70% 52%, var(--foreground) 98%, transparent 100%), radial-gradient(ellipse 50% 32% at 50% 73%, var(--foreground) 98%, transparent 100%);
   backdrop-filter: blur(8px);
+  filter: drop-shadow(0 8px 16px var(--pkmn-cloud-shadow));
 }
-.pkmn-capture-banner:hover,
-.pkmn-capture-splash:hover {
-  background: var(--pkmn-notice);
-}
-.pkmn-capture-banner {
+.pkmn-capture-sprite {
   position: absolute;
-  top: max(18px, env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(420px, calc(100% - 32px));
-  height: auto;
-  min-height: 72px;
-  padding: 12px 16px;
-  border-radius: 8px;
-  animation: pkmn-banner-in 200ms ease-out;
+  width: 104px; height: 104px;
+  top: 5px; left: calc(50% - 52px);
+  animation: pkmn-cloud-float 1600ms ease-in-out infinite;
 }
-.pkmn-capture-splash {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 140px;
-  height: 140px;
-  padding: 0;
-  border-radius: 50%;
-  animation: pkmn-splash-in 380ms ease-out;
-}
-@keyframes pkmn-splash-in {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.35);
-  }
-  70% {
-    transform: translate(-50%, -50%) scale(1.12);
-  }
-  100% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-}
-@keyframes pkmn-banner-in {
-  from {
-    opacity: 0;
-    translate: 0 -12px;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
-}
+.pkmn-capture-info { display: block; text-align: center; line-height: 1.5; overflow-wrap: anywhere; }
+@keyframes pkmn-cloud-in { from { opacity: 0; scale: 0.7; } to { opacity: 1; scale: 1; } }
+@keyframes pkmn-cloud-float { 50% { translate: 0 -4px; } }
 @media (prefers-reduced-motion: reduce) {
-  .pkmn-capture-banner,
-  .pkmn-capture-splash {
-    animation: none;
-  }
+  .pkmn-capture-cloud, .pkmn-capture-sprite { animation: none; }
 }

@@ -137,10 +137,10 @@ export function parsePokemonEntries(raw: string | null): PokemonEntry[] {
       {
         id,
         name,
-        displayName: text(row.displayNameIt) || text(row.displayName) || name,
+        displayName: isMissingNo(id) ? "MissingNo" : id === "egg" ? "Uovo Pokémon" : text(row.displayNameIt) || text(row.displayName) || name,
         dexNumber: number(row.dexNumber),
         file,
-        rarityTier: text(row.rarityTier),
+        rarityTier: id === "egg" ? "rare" : isMissingNo(id) ? "mythical" : text(row.rarityTier),
         dropRatePercent: Math.max(0, number(row.dropRatePercent)),
         evolvesFromId: text(row.evolvesFromId) || null,
         baseLineId: text(row.baseLineId) || id,
@@ -301,5 +301,12 @@ export function ballName(id: string, fallback = id): string {
 }
 
 export function isCartridge(entry: ItemEntry): boolean {
-  return entry.category === "cartridge" || entry.id === "profs-letter";
+  return entry.id !== "profs-letter" && (entry.category === "cartridge" || entry.id.startsWith("cartridge-"));
+}
+
+export function isMissingNo(id: string): boolean {
+  return ["question_mark", "missingno", "missing-no"].includes(id.toLowerCase());
+}
+export function isSecret(entry: Pick<PokemonEntry, "id">): boolean {
+  return entry.id === "egg" || isMissingNo(entry.id);
 }

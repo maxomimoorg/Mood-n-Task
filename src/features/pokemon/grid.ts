@@ -1,4 +1,4 @@
-import type { PokemonEntry } from "./catalog";
+import { isSecret, type PokemonEntry } from "./catalog";
 import { REGIONS } from "./catalogInfo";
 import { pokemonGeneration } from "./progression";
 /** Colonne della griglia in base a quanti collezionabili della scheda sono posseduti. */
@@ -39,18 +39,30 @@ export const GENERATION_ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII
 export function regionalGrids(
   entries: PokemonEntry[],
   owned: Record<string, number>,
-  favorites: Record<string, boolean>,
+  _favorites: Record<string, boolean>,
+  visible?: PokemonEntry[],
 ) {
   return REGIONS.map((region) => {
-    const regional = entries.filter((entry) => pokemonGeneration(entry) === region.generation);
+    const regional = visiblePokemon(entries, owned).filter((entry) => pokemonGeneration(entry) === region.generation);
     const obtained = regional.filter((entry) => (owned[entry.id] ?? 0) > 0).length;
     return {
       region,
-      entries: sortFavorites(regional, favorites),
+      entries: naturalPokemonOrder(visible ? visible.filter(entry => pokemonGeneration(entry) === region.generation) : regional),
       obtained,
       total: regional.length,
       percent: regional.length ? Math.round((obtained / regional.length) * 100) : 0,
       columns: getGridColumns(regional.length),
     };
-  });
+  }).filter(group => !visible || group.entries.length > 0);
+}
+
+export function visiblePokemon(entries: PokemonEntry[], owned: Record<string, number>): PokemonEntry[] {
+  return entries.filter(e => !isSecret(e) || (owned[e.id] ?? 0) > 0);
+}
+export function naturalPokemonOrder(entries: PokemonEntry[]): PokemonEntry[] {
+  return [...entries].sort((a, b) => a.dexNumber - b.dexNumber || Number(a.kinship.isAlternativeForm) - Number(b.kinship.isAlternativeForm) || a.displayName.localeCompare(b.displayName, "it"));
+}
+export function filteredPokemon(entries: PokemonEntry[], owned: Record<string, number>, showUnowned: boolean, query: string): PokemonEntry[] {
+  const needle = query.trim().toLocaleLowerCase("it").replace(/^#0*(?=\d)/, "");
+  return naturalPokemonOrder(visiblePokemon(entries, owned).filter(e => (showUnowned || (owned[e.id] ?? 0) > 0) && (!needle || `${String(e.dexNumber).padStart(3, "0")} ${e.dexNumber} ${e.displayName} ${e.name}`.toLocaleLowerCase("it").includes(needle))));
 }

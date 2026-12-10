@@ -43,14 +43,15 @@ export function CaptureNotification({
     <div className="pkmn-capture" role="status" aria-live="polite">
       <Button
         variant="ghost"
-        className="pkmn-capture-banner"
+        className="pkmn-capture-cloud"
         onClick={onClose}
         aria-label="Chiudi notifica ricompensa"
       >
-        <span className="min-w-0 flex-1 whitespace-normal text-left">
+        <CachedAssetImage src={src} alt={reward.name} className="pkmn-capture-sprite" />
+        <span className="pkmn-capture-info">
           <span className="block font-semibold">
             {reward.name}
-            {reward.duplicate ? " (già posseduto)" : ""}
+            {reward.duplicate ? <span className="ml-2 inline-block rounded border border-current px-1.5 py-0.5 text-[10px] font-normal">già posseduto</span> : null}
           </span>
           <span
             className="inline-block rounded px-2 py-0.5 text-xs"
@@ -58,17 +59,10 @@ export function CaptureNotification({
           >
             {rarity.label}
           </span>
+          <span className="ml-3 inline-block font-semibold">+{reward.xp} XP</span>
         </span>
-        <span className="shrink-0 font-semibold">+{reward.xp} XP</span>
       </Button>
-      <Button
-        variant="ghost"
-        className="pkmn-capture-splash"
-        onClick={onClose}
-        aria-label={`Ricompensa: ${reward.name}, chiudi`}
-      >
-        <CachedAssetImage src={src} alt={reward.name} className="h-20 w-20" />
-      </Button>
+
     </div>
   );
 }

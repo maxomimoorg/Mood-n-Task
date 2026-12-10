@@ -28,8 +28,8 @@
 - [x] Test completi, verifica mobile/desktop e CHANGELOG.
 
 ## Pokémon — bilanciamento dicembre
-- [ ] Nuvola centrale e stati sprite.
-- [ ] Pool equilibrati, segreti, uovo consumabile e collezionabili unici.
-- [ ] Negozio XP e investimenti evolutivi vincolati.
-- [ ] Ordinamento naturale, regioni filtrate e informazioni.
-- [ ] Test, verifica reale, changelog e commit.
+- [x] Nuvola centrale e stati sprite.
+- [x] Pool equilibrati, segreti, uovo consumabile e collezionabili unici.
+- [x] Negozio XP e investimenti evolutivi vincolati.
+- [x] Ordinamento naturale, regioni filtrate e informazioni.
+- [x] Test, verifica reale, changelog e commit.

@@ -2,6 +2,18 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
+## 2026-12-10 — Bilanciamento dicembre del modulo Pokémon
+- Nuvola di cattura centrale per le ricompense da attività.
+- Tre stati visivi nella griglia: ottenuti, ottenibili e bloccati; i bloccati sono desaturati e senza lucchetto.
+- Bilanciamento dei drop con pool equilibrati per categoria e tier; probabilità mostrate fino a 4 decimali.
+- Pokémon segreti mostrati come #000 e non estraibili normalmente.
+- Uovo trattato come Pokémon Baby: sblocca i Baby e non è acquistabile né ha un prezzo.
+- Collezionabili unici non cumulabili: un duplicato non si aggiunge e dà XP doppi.
+- Lettera del Professore spostata negli Oggetti; cartucce su 3 colonne.
+- Negozio XP: prezzi interpolati linearmente sul catalogo vendibile tra 9 e 666 XP, dal punteggio S = (base × moltiplicatore) / √(1 + target / 12).
+- XP investiti vincolati alle evoluzioni sbloccate e consumati all'ottenimento.
+- Ordine numerico naturale con preferiti in posizione originale; la ricerca nasconde le regioni senza risultati.
+
 ## 2026-12-09 — Notifiche coordinate, regioni e preferiti Pokémon
 - Importato il sorgente autorevole di Mood-n-Task/beta, inclusi configurazioni, lockfile, `.lovable/`, `functions/` e `wrangler.toml`; main non modificato.
 - Ricompense da attività: sprite in un cerchio centrale con animazione splash/pop e banner superiore con nome, rarità, duplicato e XP; chiusura coordinata dopo 3,5 secondi o tap, con coda per ricompense ravvicinate.

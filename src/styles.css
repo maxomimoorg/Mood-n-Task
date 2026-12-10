@@ -184,7 +184,7 @@
   --pkmn-heart-empty: oklch(0.8 0 0);
   --pkmn-heart-fill: oklch(0.65 0.29 350);
 }
-.pkmn-locked-sprite { filter: brightness(0.35) grayscale(100%); }
+.pkmn-locked-sprite { filter: brightness(0.09) grayscale(100%); }
 .pkmn-obtainable { opacity: 0.2; filter: saturate(1.05); }
 .pkmn-heart {
   width: 24px;

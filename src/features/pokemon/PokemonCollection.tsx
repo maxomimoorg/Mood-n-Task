@@ -35,7 +35,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { CachedAssetImage } from "./CachedAssetImage";
 import { collectionGrid, filteredPokemon, visiblePokemon, regionalGrids, GENERATION_ROMAN } from "./grid";
-import { purchaseCollectible, shopQuote } from "./shop";
+import { isShopEntry, purchaseCollectible, shopQuote } from "./shop";
 import { Switch } from "@/components/ui/switch";
 import {
   ballImageUrl,
@@ -413,10 +413,10 @@ export function PokemonCollection() {
             owned: (detail.inventory.kind === "ball" ? collection.balls[detail.id] ?? 0 : collection.items[detail.id] ?? 0) > 0,
             rows: detail.rows.map(([term, value]) => [term, term === "Possedute" || term === "Posseduti" ? String(detail.inventory?.kind === "ball" ? collection.balls[detail.id] ?? 0 : collection.items[detail.id] ?? 0) : value]),
           } : detail}
-          shopPanel={detail.inventory && !("category" in detail.inventory.entry && isCartridge(detail.inventory.entry)) ? {
-            ...shopQuote(detail.inventory.entry, detail.inventory.kind, pokemon, itemEvolutions),
+          shopPanel={detail.inventory && isShopEntry(detail.inventory.entry, detail.inventory.kind) ? {
+            ...shopQuote(detail.inventory.entry, detail.inventory.kind, pokemon, itemEvolutions, { balls, items }),
             free: collection.xp,
-            onBuy: () => { const target = detail.inventory; if (target) update(state => purchaseCollectible(state, target.entry, target.kind, pokemon, itemEvolutions)); },
+            onBuy: () => { const target = detail.inventory; if (target) update(state => purchaseCollectible(state, target.entry, target.kind, pokemon, itemEvolutions, { balls, items })); },
           } : null}
           favorite={Boolean(collection.favorites[detail.id])}
           onToggleFavorite={() => update((state) => toggleFavorite(state, detail.id))}
@@ -714,7 +714,7 @@ function EvolutionStageButton({
         <CachedAssetImage
           src={pokemonImageUrl(entry)}
           alt={entry.displayName}
-          className={`h-12 w-12 shrink-0 ${owned ? "" : "opacity-20 grayscale"}`}
+          className={`h-12 w-12 shrink-0 ${owned ? "" : "pkmn-locked-sprite"}`}
         />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-foreground">
@@ -784,7 +784,7 @@ function SpriteLightbox({
           <CachedAssetImage
             src={detail.src}
             alt={detail.title}
-            className={`h-full w-full ${detail.owned ? "" : "opacity-20 grayscale"}`}
+            className={`h-full w-full ${detail.owned ? "" : "pkmn-locked-sprite"}`}
           />
         </div>
         <div className="flex items-center gap-3">

@@ -3,7 +3,7 @@ import { isCartridge, parsePokemonEntries, type PokemonEntry, type ItemEntry, ty
 import { emptyCollection, grantActivityReward, parseCollection } from "@/features/pokemon/collection";
 import { balancedRewardWeights, duplicateXpTargets, lockReasons, obtainablePokemon, percentLabel, refundXp } from "@/features/pokemon/progression";
 import { filteredPokemon, regionalGrids } from "@/features/pokemon/grid";
-import { purchaseCollectible, shopQuote } from "@/features/pokemon/shop";
+import { isShopEntry, purchaseCollectible, shopQuote } from "@/features/pokemon/shop";
 
 function mon(id: string, dexNumber: number, extra: Partial<PokemonEntry> = {}): PokemonEntry {
   return { id, dexNumber, name: id, displayName: id, file: `${id}.png`, rarityTier: "common", dropRatePercent: 10, evolvesFromId: null, baseLineId: id, types: ["water"], isStarter: false, kinship: { stage: "base", rank: 1, isMega: false, isGigamax: false, isAlternativeForm: false }, ...extra };
@@ -14,7 +14,7 @@ const water = branch("vaporeon", 134), fire = branch("flareon", 136);
 const egg = mon("egg", 0, { rarityTier: "rare", dropRatePercent: 0 });
 const secret = mon("question_mark", 0, { rarityTier: "mythical", dropRatePercent: 0 });
 const baby = mon("pichu", 172, { kinship: { ...base.kinship, stage: "baby" } });
-const kanto = () => ({ ...emptyCollection(), items: { "cartridge-kanto": 1 }, activeCartridge: "cartridge-kanto" });
+const kanto = () => ({ ...emptyCollection(), items: { "cartridge-kanto": 1 } as Record<string, number>, activeCartridge: "cartridge-kanto" });
 const input = { day: "2026-12-10", today: "2026-12-10", activityId: "a", balls: [], random: () => 0 };
 const ball: BallEntry = { id: "net-ball", name: "Net Ball", displayName: "Net Ball", file: "net-ball.png", rarityTier: "common", dropRatePercent: 10 };
 const stone: ItemEntry = { id: "water-stone", name: "water-stone", displayName: "Pietraidrica", file: "water-stone.png", category: "stone", rarityTier: "rare", dropRatePercent: 10 };
@@ -113,20 +113,32 @@ describe("duplicati e investimenti evolutivi", () => {
   });
 });
 describe("negozio XP", () => {
-  it("costi da 9 a 999, più target rendono il costo inferiore", () => {
-    const small = shopQuote(stone, "item", [base, water], [{ from: "eevee", item: stone.id, to: water.id }]);
-    const many = shopQuote(stone, "item", [base, water], Array.from({ length: 100 }, (_, i) => ({ from: "eevee", item: stone.id, to: `target-${i}` })));
+  const tiers = ["common", "uncommon", "rare", "ultra-rare", "legendary", "mythical"];
+  const catalog = { balls: tiers.map(rarityTier => ({ ...ball, id: `ball-${rarityTier}`, rarityTier })), items: [stone, { ...stone, id: "egg", displayName: "Uovo" }] };
+  it("interpola rigidamente i costi tra 9 e 666 XP sul catalogo", () => {
+    const costs = catalog.balls.map(b => shopQuote(b, "ball", [base, water], [], catalog).cost);
+    expect(Math.min(...costs)).toBe(9);
+    expect(Math.max(...costs)).toBe(666);
+    for (const cost of costs) { expect(cost).toBeGreaterThanOrEqual(9); expect(cost).toBeLessThanOrEqual(666); }
+    expect([...costs].sort((x, y) => x - y)).toEqual(costs);
+  });
+  it("più target rendono il costo inferiore", () => {
+    const small = shopQuote(stone, "item", [base, water], [{ from: "eevee", item: stone.id, to: water.id }], catalog);
+    const many = shopQuote(stone, "item", [base, water], Array.from({ length: 100 }, (_, i) => ({ from: "eevee", item: stone.id, to: `target-${i}` })), catalog);
     expect(many.cost).toBeLessThan(small.cost);
-    for (const rarityTier of ["common", "uncommon", "rare", "ultra-rare", "legendary", "mythical"]) {
-      const cost = shopQuote({ ...ball, rarityTier }, "ball", [base, water], []).cost;
-      expect(cost).toBeGreaterThanOrEqual(9); expect(cost).toBeLessThan(1000);
-    }
   });
   it("rarità e moltiplicatori alti aumentano il prezzo a parità di target", () => {
-    const low = shopQuote({ ...ball, id: "lure-ball" }, "ball", [base], []);
-    const high = shopQuote(ball, "ball", [base], []);
+    const low = shopQuote({ ...ball, id: "lure-ball" }, "ball", [base], [], catalog);
+    const high = shopQuote({ ...ball, rarityTier: "rare" }, "ball", [base], [], catalog);
     expect(high.cost).toBeGreaterThan(low.cost);
-    expect(shopQuote({ ...stone, rarityTier: "mythical" }, "item", [], []).cost).toBeGreaterThan(shopQuote(stone, "item", [], []).cost);
+  });
+  it("l’Uovo non è in vendita e non influenza il range", () => {
+    const egg: ItemEntry = { ...stone, id: "egg", displayName: "Uovo" };
+    expect(isShopEntry(egg, "item")).toBe(false);
+    const state = { ...kanto(), xp: 999 };
+    expect(purchaseCollectible(state, egg, "item", [base], [], catalog)).toBe(state);
+    const withoutEgg = { ...catalog, items: [stone] };
+    expect(shopQuote(stone, "item", [base], [], catalog).cost).toBe(shopQuote(stone, "item", [base], [], withoutEgg).cost);
   });
   it("acquista sfere e oggetti con XP liberi, rifiuta saldo insufficiente e cartucce", () => {
     const state = { ...kanto(), xp: 999, assignedXp: { vaporeon: 25 } };

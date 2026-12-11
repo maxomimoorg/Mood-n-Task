@@ -256,23 +256,16 @@ export function percentLabel(value: number): string {
   return `${new Intl.NumberFormat("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 4 }).format(value)}%`;
 }
 
-/** Quote di tier condivise; ogni categoria disponibile riceve la stessa quota del tier. */
+/** Quote di tier: ogni collezionabile ottenibile della stessa rarità ha lo stesso peso, a prescindere dalla tipologia. */
 export const DROP_TIER_WEIGHTS: Record<string, number> = { common: 60, uncommon: 25, rare: 10, "ultra-rare": 4, legendary: 0.9, mythical: 0.1 };
 export function balancedRewardWeights<T extends { rarityTier?: string; dropRatePercent: number; categoryKey: string }>(entries: T[]): T[] {
-  const groups = new Map<string, T[]>();
+  const counts = new Map<string, number>();
   for (const e of entries) {
-    const key = `${e.rarityTier || "common"}:${e.categoryKey}`;
-    const group = groups.get(key) ?? [];
-    group.push(e); groups.set(key, group);
+    const tier = e.rarityTier || "common";
+    counts.set(tier, (counts.get(tier) ?? 0) + 1);
   }
   return entries.map(e => {
     const tier = e.rarityTier || "common";
-    const group = groups.get(`${tier}:${e.categoryKey}`) ?? [];
-    const total = group.reduce((sum, row) => sum + row.dropRatePercent, 0);
-    const categoryCount = [...groups.keys()].filter(key => key.startsWith(`${tier}:`)).length;
-    // Segreti con peso zero nel catalogo originale ricevono un peso di specie medio.
-    const mean = total > 0 ? total / Math.max(1, group.filter(row => row.dropRatePercent > 0).length) : 1;
-    const effectiveTotal = group.reduce((sum, row) => sum + (row.dropRatePercent || mean), 0);
-    return { ...e, dropRatePercent: (DROP_TIER_WEIGHTS[tier] ?? 60) / Math.max(1, categoryCount) * (e.dropRatePercent || mean) / effectiveTotal };
+    return { ...e, dropRatePercent: (DROP_TIER_WEIGHTS[tier] ?? 60) / Math.max(1, counts.get(tier) ?? 1) };
   });
 }

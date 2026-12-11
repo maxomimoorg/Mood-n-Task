@@ -18,7 +18,7 @@ import type { PokemonReward } from "./collection";
 
 export const CAPTURE_NOTICE_DURATION = 3500;
 
-/** Notifica "Poké-Capsule": cerchio con sprite a sinistra, capsula informativa a destra. */
+/** Notifica "Poké-Capsule": capsula informativa in basso a sinistra, cerchio con sprite in basso a destra. */
 export function CaptureNotification({ reward, onClose }: { reward: PokemonReward; onClose: () => void }) {
   useEffect(() => {
     // Le probabilità cambiano dopo ogni ottenimento: ricalcolo in background.
@@ -48,14 +48,8 @@ export function CaptureNotification({ reward, onClose }: { reward: PokemonReward
         type="button"
         onClick={onClose}
         aria-label="Chiudi notifica ricompensa"
-        className="pointer-events-auto absolute left-1/2 top-4 flex w-[min(440px,calc(100%-24px))] -translate-x-1/2 items-center gap-2 text-left text-white"
+        className="pointer-events-auto absolute inset-x-3 bottom-4 mx-auto flex max-w-xl items-end gap-2 text-left text-white"
       >
-        <span
-          className={`flex shrink-0 items-center justify-center rounded-full border-2 bg-zinc-950/90 backdrop-blur-md ${pokemon ? "h-16 w-16" : "h-10 w-10"}`}
-          style={{ borderColor: border }}
-        >
-          <CachedAssetImage src={src} alt="" className={pokemon ? "h-14 w-14" : "h-8 w-8"} />
-        </span>
         <span
           className={`min-w-0 flex-1 rounded-3xl border-2 bg-zinc-950/90 backdrop-blur-md ${pokemon ? "px-3 py-1.5" : "px-3 py-1"}`}
           style={{ borderColor: border }}
@@ -90,6 +84,12 @@ export function CaptureNotification({ reward, onClose }: { reward: PokemonReward
               <span className="ml-auto shrink-0 font-semibold text-amber-300">+{reward.xp} XP</span>
             </span>
           )}
+        </span>
+        <span
+          className={`flex shrink-0 items-center justify-center rounded-full border-2 bg-zinc-950/90 backdrop-blur-md ${pokemon ? "h-24 w-24" : "h-14 w-14"}`}
+          style={{ borderColor: border }}
+        >
+          <CachedAssetImage src={src} alt="" className={pokemon ? "h-20 w-20" : "h-10 w-10"} />
         </span>
       </button>
     </div>

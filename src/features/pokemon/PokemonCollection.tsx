@@ -93,7 +93,9 @@ export function PokemonCollection() {
   const chanceLabel = (id: string) => percentLabel(chances.get(id) ?? 0);
   const changeCartridge = (id: string | null) => {
     update((state) => setActiveCartridge(state, id));
-    toast(id ? `${cartridgeLabel(id).replace(" · ", " (")}) inserita` : "Cartuccia espulsa • drop limitato a sfere e strumenti");
+    toast(id ? `${cartridgeLabel(id).replace(" · ", " (")}) inserita` : "Cartuccia espulsa • drop limitato a sfere e strumenti", {
+      style: { background: "rgb(9 9 11 / 0.95)", color: "rgb(250 250 250)", border: "1px solid rgb(39 39 42)" },
+    });
     scheduleChanceRefresh();
   };
   const onboardingChecked = useRef(false);

@@ -1,9 +1,16 @@
-import { DiagnosticsPanel } from "@/components/diagnostics/DiagnosticsPanel";
 import { createTapCounter } from "@/lib/diagnostics/activation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { NavAction, useSession } from "@/lib/happitune/session";
+
+// Fuori dal percorso critico di /oggi: caricati in idle dopo il primo render (precache SW = offline ok).
+const loadSettings = () => import("./SettingsDialog");
+const loadDiagnostics = () => import("@/components/diagnostics/DiagnosticsPanel");
+const loadCapture = () => import("@/features/pokemon/CaptureNotification");
+const SettingsDialog = lazy(() => loadSettings().then((m) => ({ default: m.SettingsDialog })));
+const DiagnosticsPanel = lazy(() => loadDiagnostics().then((m) => ({ default: m.DiagnosticsPanel })));
+const CaptureNotification = lazy(() => loadCapture().then((m) => ({ default: m.CaptureNotification })));
 import {
   DndContext,
   closestCenter,
@@ -29,7 +36,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { MoodModule } from "./MoodModule";
 import { ActivityRow } from "./ActivityRow";
 import { ActivityEditor, type ActivityDraft } from "./ActivityEditor";
-import { SettingsDialog } from "./SettingsDialog";
 import {
   activitiesQuery,
   addMood,
@@ -56,7 +62,6 @@ import {
 } from "@/lib/happitune/sort";
 import { usePokemonModuleActive } from "@/features/pokemon/usePokemonModuleActive";
 import { awardActivityReward, type PokemonReward } from "@/features/pokemon/collection";
-import { CaptureNotification } from "@/features/pokemon/CaptureNotification";
 import { PokedexIcon, type PokedexIconMode } from "@/features/pokemon/PokedexIcon";
 import {
   PKMN_POKEDEX_ALERT_KEY,
@@ -85,6 +90,23 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
   const [sort, setSort] = useState<SortPreference>({ mode: "manual", direction: "asc" });
   const [sortOpen, setSortOpen] = useState(false);
   const pokemonActive = usePokemonModuleActive();
+  const [settingsMounted, setSettingsMounted] = useState(false);
+  const [diagMounted, setDiagMounted] = useState(false);
+  useEffect(() => { if (settingsOpen) setSettingsMounted(true); }, [settingsOpen]);
+  useEffect(() => { if (diagOpen) setDiagMounted(true); }, [diagOpen]);
+  // Prefetch in idle: il primo tap su Impostazioni o una ricompensa non attende il download.
+  useEffect(() => {
+    const warm = () => {
+      void loadSettings();
+      if (pokemonActive) void loadCapture();
+    };
+    if ("requestIdleCallback" in window) {
+      const id = window.requestIdleCallback(warm, { timeout: 3000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = globalThis.setTimeout(warm, 1500);
+    return () => globalThis.clearTimeout(id);
+  }, [pokemonActive]);
   const { go: sharedGo } = useSession();
   // The shared read-only viewer navigates in-place, so the collection page stays local-only.
   const showPokedex = pokemonActive && !sharedGo;
@@ -259,7 +281,9 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
       onTouchEnd={onTouchEnd}
     >
       {rewards[0] ? (
-        <CaptureNotification key={rewards[0].id} reward={rewards[0]} onClose={dismissReward} />
+        <Suspense fallback={null}>
+          <CaptureNotification key={rewards[0].id} reward={rewards[0]} onClose={dismissReward} />
+        </Suspense>
       ) : null}
       <header className="flex items-start justify-between gap-3">
         <div>
@@ -432,8 +456,10 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
           onDelete={() => removeActivity.mutate()}
         />
       )}
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} readOnly={readOnly} />
-      <DiagnosticsPanel open={diagOpen} onOpenChange={setDiagOpen} />
+      <Suspense fallback={null}>
+        {settingsMounted ? <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} readOnly={readOnly} /> : null}
+        {diagMounted ? <DiagnosticsPanel open={diagOpen} onOpenChange={setDiagOpen} /> : null}
+      </Suspense>
     </main>
   );
 }

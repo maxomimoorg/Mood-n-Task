@@ -2,6 +2,14 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
+
+## Modulo Pokémon — parità rarità, notifica in basso, avvio rapido
+- Probabilità: ogni collezionabile ottenibile della stessa rarità ha lo stesso peso, a prescindere dalla tipologia.
+- Shop: la Origin Ball è l'unica a 666 XP solo se presente nel catalogo; altrimenti il tetto è 666.
+- Notifica di cattura: capsula in basso a sinistra, cerchio più grande in basso a destra; toast cartuccia scuro.
+- Avvio di /oggi: fflate, Impostazioni, Diagnostica e notifica caricati a parte, con precaricamento in idle.
+- Test aggiornati alla barra evolutiva (rimossi assignXp/refundXp/assignedXp).
+
 ## 2026-12-10 — Bilanciamento dicembre del modulo Pokémon
 - Nuvola di cattura centrale per le ricompense da attività.
 - Tre stati visivi nella griglia: ottenuti, ottenibili e bloccati; i bloccati sono desaturati e senza lucchetto.

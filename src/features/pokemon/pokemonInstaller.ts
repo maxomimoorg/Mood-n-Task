@@ -1,4 +1,4 @@
-import { unzipSync } from "fflate";
+
 
 /** Endpoint locale che inoltra i file della release GitHub con header CORS. */
 export const PKMN_DOWNLOAD_ENDPOINT = "/api/pkmn-download";
@@ -116,6 +116,7 @@ export async function installPokemonModule(
   await verify(zip, manifest.assets.sha256, "pacchetto icone");
 
   onProgress?.({ stage: "assets-extract", percent: 75, message: "Estrazione icone…" });
+  const { unzipSync } = await import("fflate");
   const unzipped = unzipSync(zip);
   const entries = Object.entries(unzipped).filter(([path]) => !path.endsWith("/"));
   await caches.delete(PKMN_CACHE_NAME);

@@ -74,16 +74,17 @@ export interface ShopPrices {
   info: Map<string, { targets: number; multiplier: number }>;
   min: number;
   max: number;
+  ceiling: number;
   ctx: ScoreContext;
 }
 
-function interpolate(id: string, score: number, min: number, max: number): number {
+function interpolate(id: string, score: number, min: number, max: number, ceiling: number): number {
   if (id === SHOP_ANCHOR_MIN) return SHOP_MIN_XP;
   if (id === SHOP_ANCHOR_MAX) return SHOP_MAX_XP;
   const t = max > min ? (score - min) / (max - min) : 0;
   const cost = Math.round(SHOP_MIN_XP + Math.min(1, Math.max(0, t)) * (SHOP_MAX_XP - SHOP_MIN_XP));
-  // La Origin Ball resta l'unico prezzo a 666 XP.
-  return Math.min(SHOP_MAX_XP - 1, Math.max(SHOP_MIN_XP, cost));
+  // La Origin Ball, se presente nel catalogo, resta l'unico prezzo a 666 XP.
+  return Math.min(ceiling, Math.max(SHOP_MIN_XP, cost));
 }
 
 const cache = new WeakMap<PokemonEntry[], { evolutions: ItemEvolution[]; balls: BallEntry[]; items: ItemEntry[]; value: ShopPrices }>();
@@ -100,13 +101,14 @@ export function shopPrices(all: PokemonEntry[], evolutions: ItemEvolution[], cat
   const scores = rows.map((r) => r.score);
   const min = scores.length ? Math.min(...scores) : 0;
   const max = scores.length ? Math.max(...scores) : 0;
+  const ceiling = rows.some((r) => r.id === SHOP_ANCHOR_MAX) ? SHOP_MAX_XP - 1 : SHOP_MAX_XP;
   const prices = new Map<string, number>();
   const info = new Map<string, { targets: number; multiplier: number }>();
   for (const r of rows) {
-    prices.set(r.id, interpolate(r.id, r.score, min, max));
+    prices.set(r.id, interpolate(r.id, r.score, min, max, ceiling));
     info.set(r.id, { targets: r.targets, multiplier: r.multiplier });
   }
-  const value = { prices, info, min, max, ctx };
+  const value = { prices, info, min, max, ceiling, ctx };
   cache.set(all, { evolutions, balls: catalog.balls, items: catalog.items, value });
   return value;
 }
@@ -119,7 +121,7 @@ export function shopQuote(entry: BallEntry | ItemEntry, kind: Kind, all: Pokemon
   if (cost !== undefined && info) return { cost, ...info };
   // Voce fuori catalogo: stesso intervallo, senza ricalcolare il resto.
   const own = rawScore(entry, kind, table.ctx);
-  return { cost: interpolate(entry.id, own.score, table.min, table.max), targets: own.targets, multiplier: own.multiplier };
+  return { cost: interpolate(entry.id, own.score, table.min, table.max, table.ceiling), targets: own.targets, multiplier: own.multiplier };
 }
 
 export function purchaseCollectible<T extends ProgressionState & { balls: Record<string, number> }>(state: T, entry: BallEntry | ItemEntry, kind: Kind, all: PokemonEntry[], evolutions: ItemEvolution[], catalog?: ShopCatalog): T {

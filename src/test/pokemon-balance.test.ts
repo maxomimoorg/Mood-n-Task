@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isCartridge, parsePokemonEntries, type PokemonEntry, type ItemEntry, type BallEntry } from "@/features/pokemon/catalog";
 import { emptyCollection, grantActivityReward, parseCollection } from "@/features/pokemon/collection";
-import { balancedRewardWeights, duplicateXpTargets, lockReasons, obtainablePokemon, percentLabel, refundXp } from "@/features/pokemon/progression";
+import { balancedRewardWeights, lockReasons, obtainablePokemon, percentLabel } from "@/features/pokemon/progression";
 import { filteredPokemon, regionalGrids } from "@/features/pokemon/grid";
 import { isShopEntry, purchaseCollectible, shopQuote } from "@/features/pokemon/shop";
 
@@ -20,14 +20,15 @@ const ball: BallEntry = { id: "net-ball", name: "Net Ball", displayName: "Net Ba
 const stone: ItemEntry = { id: "water-stone", name: "water-stone", displayName: "Pietraidrica", file: "water-stone.png", category: "stone", rarityTier: "rare", dropRatePercent: 10 };
 
 describe("quote bilanciate", () => {
-  it("assegna quote cumulative uguali alle quattro categorie di ogni tier", () => {
-    const entries = ["pokemon", "ball", "item", "cartridge"].flatMap((categoryKey, i) => Array.from({ length: i + 1 }, () => ({ categoryKey, rarityTier: "uncommon", dropRatePercent: 1 })));
-    const result = balancedRewardWeights(entries);
-    for (const category of ["pokemon", "ball", "item", "cartridge"]) expect(result.filter(e => e.categoryKey === category).reduce((sum, e) => sum + e.dropRatePercent, 0)).toBeCloseTo(6.25);
+  it("a parità di rarità ogni collezionabile ha la stessa probabilità, qualunque sia la tipologia", () => {
+    const entries = ["pokemon", "ball", "item", "cartridge"].flatMap((categoryKey, i) => Array.from({ length: (i + 1) * 3 }, () => ({ categoryKey, rarityTier: "uncommon", dropRatePercent: Math.random() * 10 })));
+    const weights = new Set(balancedRewardWeights(entries).map(e => e.dropRatePercent.toFixed(9)));
+    expect(weights.size).toBe(1);
+    expect(balancedRewardWeights(entries).reduce((sum, e) => sum + e.dropRatePercent, 0)).toBeCloseTo(25);
   });
-  it("senza cartuccia redistribuisce il tier tra le tre categorie disponibili", () => {
-    const result = balancedRewardWeights(["ball", "item", "cartridge"].map(categoryKey => ({ categoryKey, rarityTier: "rare", dropRatePercent: 10 })));
-    expect(result.map(e => e.dropRatePercent)).toEqual([10 / 3, 10 / 3, 10 / 3]);
+  it("i tier mantengono fra loro le proprie quote", () => {
+    const result = balancedRewardWeights([{ categoryKey: "pokemon", rarityTier: "common", dropRatePercent: 1 }, { categoryKey: "ball", rarityTier: "rare", dropRatePercent: 1 }]);
+    expect(result.map(e => e.dropRatePercent)).toEqual([60, 10]);
   });
 });
 describe("segreti e uovo", () => {
@@ -52,7 +53,7 @@ describe("segreti e uovo", () => {
   it("richiede un Uovo per un Baby e lo consuma rimuovendolo dalla griglia", () => {
     const state = { ...emptyCollection(), activeCartridge: "cartridge-johto", items: { "cartridge-johto": 1 } };
     expect(lockReasons(baby, state, [baby, egg], [])).toContain("item");
-    const result = grantActivityReward({ ...state, pokemon: { egg: 1 }, assignedXp: { pichu: 100 } }, { ...input, pokemon: [baby, egg] });
+    const result = grantActivityReward({ ...state, pokemon: { egg: 1 } }, { ...input, pokemon: [baby, egg] });
     expect(result.reward?.id).toBe("pichu");
     expect(result.state.pokemon["egg"]).toBeUndefined();
     expect(filteredPokemon([egg], result.state.pokemon, true, "")).toEqual([]);
@@ -76,40 +77,15 @@ describe("duplicati e investimenti evolutivi", () => {
     expect(result.reward?.xp).toBe(6);
     expect(result.state.pokemon["egg"]).toBe(1);
   });
-  it("accredita XP doppi interi su ciascuna evoluzione parallela sbloccata, non sul saldo", () => {
-    const state = { ...kanto(), xp: 10, pokemon: { eevee: 1 } };
-    const result = grantActivityReward(state, { ...input, pokemon: [base, water, fire] });
-    expect(result.reward?.id).toBe("eevee");
+  it("un duplicato Pokémon divide gli XP fra saldo e barra evolutiva", () => {
+    const result = grantActivityReward({ ...kanto(), xp: 10, pokemon: { eevee: 1 } }, { ...input, pokemon: [base] });
     expect(result.reward?.xp).toBe(2);
-    expect(result.state.xp).toBe(10);
-    expect(result.state.assignedXp).toEqual({ vaporeon: 2, flareon: 2 });
-    expect(result.state.boundXp).toEqual({ vaporeon: 2, flareon: 2 });
-    expect(result.state.pokemon["eevee"]).toBe(1);
+    expect(result.state.xp).toBe(11);
+    expect(result.state.evoXp).toEqual({ eevee: 1 });
   });
-  it("non investe in evoluzioni già ottenute o bloccate", () => {
-    const state = { ...kanto(), pokemon: { eevee: 1, vaporeon: 1 } };
-    const links = [{ from: "eevee", item: "fire-stone", to: "flareon" }];
-    expect(duplicateXpTargets(base, state, [base, water, fire], links)).toEqual([]);
-    const result = grantActivityReward(state, { ...input, pokemon: [base, water, fire], itemEvolutions: links });
-    expect(result.state.xp).toBe(2);
-    expect(result.state.assignedXp).toEqual({});
-  });
-  it("include forme alternative sbloccate nella stessa linea", () => {
-    const alt = mon("eevee-alt", 133, { kinship: { ...base.kinship, isAlternativeForm: true } });
-    expect(duplicateXpTargets(base, { ...kanto(), pokemon: { eevee: 1 } }, [base, alt], []).map(p => p.id)).toEqual(["eevee-alt"]);
-  });
-  it("rimborsa solo XP liberi investiti e mantiene quelli vincolati dopo rilettura", () => {
-    const state = parseCollection(JSON.stringify({ ...kanto(), xp: 5, assignedXp: { vaporeon: 32 }, boundXp: { vaporeon: 12 } }));
-    const refunded = refundXp(state, "vaporeon");
-    expect(refunded.xp).toBe(25);
-    expect(refunded.assignedXp["vaporeon"]).toBe(12);
-    expect(refundXp(refunded, "vaporeon").xp).toBe(25);
-  });
-  it("consuma tutti gli XP vincolati al momento dell’ottenimento", () => {
-    const result = grantActivityReward({ ...kanto(), pokemon: { eevee: 1 }, assignedXp: { vaporeon: 100 }, boundXp: { vaporeon: 100 } }, { ...input, pokemon: [base, water] });
-    expect(result.reward?.id).toBe("vaporeon");
-    expect(result.state.assignedXp["vaporeon"]).toBeUndefined();
-    expect(result.state.boundXp["vaporeon"]).toBeUndefined();
+  it("migra gli XP investiti dei vecchi archivi nel saldo libero", () => {
+    const restored = parseCollection(JSON.stringify({ ...kanto(), xp: 5, assignedXp: { vaporeon: 32 } }));
+    expect(restored.xp).toBe(37);
   });
 });
 describe("negozio XP", () => {
@@ -132,6 +108,11 @@ describe("negozio XP", () => {
     const high = shopQuote({ ...ball, rarityTier: "rare" }, "ball", [base], [], catalog);
     expect(high.cost).toBeGreaterThan(low.cost);
   });
+  it("con la Origin Ball nel catalogo solo lei costa 666 XP", () => {
+    const withOrigin = { ...catalog, balls: [...catalog.balls, { ...ball, id: "laorigin-ball", rarityTier: "common" }] };
+    expect(shopQuote(withOrigin.balls.at(-1)!, "ball", [base], [], withOrigin).cost).toBe(666);
+    expect(shopQuote(withOrigin.balls[5]!, "ball", [base], [], withOrigin).cost).toBe(665);
+  });
   it("l’Uovo non è in vendita e non influenza il range", () => {
     const egg: ItemEntry = { ...stone, id: "egg", displayName: "Uovo" };
     expect(isShopEntry(egg, "item")).toBe(false);
@@ -141,11 +122,10 @@ describe("negozio XP", () => {
     expect(shopQuote(stone, "item", [base], [], catalog).cost).toBe(shopQuote(stone, "item", [base], [], withoutEgg).cost);
   });
   it("acquista sfere e oggetti con XP liberi, rifiuta saldo insufficiente e cartucce", () => {
-    const state = { ...kanto(), xp: 999, assignedXp: { vaporeon: 25 } };
+    const state = { ...kanto(), xp: 999 };
     const price = shopQuote(ball, "ball", [base], []).cost;
     const bought = purchaseCollectible(state, ball, "ball", [base], []);
     expect(bought.balls[ball.id]).toBe(1); expect(bought.xp).toBe(999 - price);
-    expect(bought.assignedXp).toEqual({ vaporeon: 25 });
     expect(purchaseCollectible({ ...state, xp: price - 1 }, ball, "ball", [base], []).balls).toEqual({});
     const item = purchaseCollectible(state, stone, "item", [], []);
     expect(item.items[stone.id]).toBe(1);

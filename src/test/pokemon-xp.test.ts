@@ -6,13 +6,13 @@ import {
   type CollectionState,
 } from "@/features/pokemon/collection";
 import {
-  assignXp,
+  addEvoXp,
+  evoProgress,
+  evolutionBoosts,
   lockReasons,
   obtainablePokemon,
-  refundXp,
   startAdventure,
   xpCostForRarity,
-  xpProgress,
 } from "@/features/pokemon/progression";
 
 function mon(id: string, dexNumber: number, extra: Partial<PokemonEntry> = {}): PokemonEntry {
@@ -75,37 +75,36 @@ describe("soglie XP per rarità", () => {
   });
 });
 
-describe("assegnazione XP", () => {
-  it("+1, +10 e +100 scalano dal saldo libero", () => {
-    let state = kanto({ xp: 150 });
-    state = assignXp(state, raticate, 1);
-    state = assignXp(state, raticate, 10);
-    state = assignXp(state, raticate, 100);
-    expect(state.assignedXp["raticate"]).toBe(111);
-    expect(state.xp).toBe(39);
-    expect(xpProgress(state, "raticate", "uncommon")).toBeCloseTo(0.555);
+describe("barra evolutiva", () => {
+  it("un duplicato dà rarità × 2 XP, metà al saldo e metà alla barra", () => {
+    const state = kanto({ xp: 10, pokemon: { rattata: 1 } });
+    const result = grantActivityReward(state, {
+      day: "2026-12-09", activityId: "a", today: "2026-12-09", pokemon: [rattata], balls: [], random: () => 0,
+    });
+    expect(result.reward?.xp).toBe(2);
+    expect(result.state.xp).toBe(11);
+    expect(result.state.evoXp["rattata"]).toBe(1);
   });
 
-  it("rifiuta se il saldo non basta o il Pokémon è già posseduto", () => {
-    expect(assignXp(kanto({ xp: 5 }), rattata, 10).assignedXp["rattata"]).toBeUndefined();
-    expect(assignXp(kanto({ xp: 50, pokemon: { rattata: 1 } }), rattata, 10).xp).toBe(50);
+  it("si ferma alla soglia e l'eccesso va al saldo libero", () => {
+    const state = addEvoXp(kanto({ xp: 0, evoXp: { rattata: 95 } }), rattata, 10);
+    expect(state.evoXp["rattata"]).toBe(100);
+    expect(state.xp).toBe(5);
+    expect(evoProgress(state, "rattata", "common")).toBe(1);
   });
 
-  it("si ferma al 100% e non va oltre", () => {
-    let state = assignXp(kanto({ xp: 300 }), rattata, 100);
-    expect(xpProgress(state, "rattata", "common")).toBe(1);
-    state = assignXp(state, rattata, 10);
-    expect(state.assignedXp["rattata"]).toBe(100);
-    expect(state.xp).toBe(200);
-    const capped = assignXp(kanto({ xp: 300, assignedXp: { rattata: 95 } }), rattata, 100);
-    expect(capped.assignedXp["rattata"]).toBe(100);
-    expect(capped.xp).toBe(295);
+  it("il boost va alle evoluzioni non possedute, diviso fra i rami", () => {
+    const flareon = mon("flareon", 136, { evolvesFromId: "eevee", kinship: vaporeon.kinship });
+    const state = kanto({ pokemon: { eevee: 1 }, evoXp: { eevee: 150 } });
+    const boosts = evolutionBoosts(state, [eevee, vaporeon, flareon]);
+    expect(boosts.get("vaporeon")?.boost).toBeCloseTo(0.25);
+    expect(boosts.get("flareon")?.boost).toBeCloseTo(0.25);
+    expect(boosts.has("eevee")).toBe(false);
   });
 
-  it("restituisce gli XP investiti", () => {
-    const state = refundXp(kanto({ xp: 0, assignedXp: { rattata: 40 } }), "rattata");
-    expect(state.xp).toBe(40);
-    expect(state.assignedXp["rattata"]).toBeUndefined();
+  it("un Pokémon senza evoluzioni da ottenere non dà boost", () => {
+    const state = kanto({ pokemon: { raticate: 1 }, evoXp: { raticate: 200 } });
+    expect(evolutionBoosts(state, all).size).toBe(0);
   });
 });
 
@@ -119,28 +118,23 @@ describe("estrazione e consumo alla cattura", () => {
     itemEvolutions: evolutions,
   };
 
-  it("un Pokémon al 100% è garantito e consuma XP, sfera, strumento", () => {
+  it("una barra al 100% garantisce l'evoluzione, che eredita gli XP e consuma lo strumento", () => {
     const state = kanto({
       pokemon: { eevee: 1 },
-      balls: { "poke-ball": 2, "great-ball": 2 },
       items: { "cartridge-kanto": 1, "water-stone": 1 },
-      assignedXp: { vaporeon: 100, rattata: 30 },
+      evoXp: { eevee: 300, rattata: 30 },
     });
     const result = grantActivityReward(state, { ...base, random: () => 0 });
     expect(result.reward?.id).toBe("vaporeon");
-    expect(result.state.assignedXp["vaporeon"]).toBeUndefined();
-    expect(result.state.assignedXp["rattata"]).toBe(30);
-    expect(result.state.balls["great-ball"]).toBe(1);
-    expect(result.state.balls["poke-ball"]).toBe(2);
+    expect(result.state.evoXp["eevee"]).toBeUndefined();
+    expect(result.state.evoXp["vaporeon"]).toBe(100);
+    expect(result.state.evoXp["rattata"]).toBe(30);
     expect(result.state.items["water-stone"]).toBeUndefined();
   });
 
   it("uno starter base consuma la Lettera del Professore", () => {
-    const state = kanto({
-      items: { "cartridge-kanto": 1, "profs-letter": 1 },
-      assignedXp: { eevee: 300 },
-    });
-    const result = grantActivityReward(state, { ...base, random: () => 0 });
+    const state = kanto({ items: { "cartridge-kanto": 1, "profs-letter": 1 } });
+    const result = grantActivityReward(state, { ...base, random: () => 0.99999 });
     expect(result.reward?.id).toBe("eevee");
     expect(result.state.items["profs-letter"]).toBeUndefined();
   });
@@ -156,8 +150,8 @@ describe("estrazione e consumo alla cattura", () => {
     expect(lockReasons(eevee, kanto(), all, evolutions)).toEqual(["letter"]);
   });
 
-  it("un Pokémon investito ma bloccato non viene estratto", () => {
-    const state = kanto({ assignedXp: { chikorita: 100 } });
+  it("un Pokémon bloccato non viene estratto", () => {
+    const state = kanto();
     const result = grantActivityReward(state, { ...base, random: () => 0.9 });
     expect(result.reward?.id).toBe("rattata");
   });

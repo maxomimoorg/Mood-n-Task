@@ -43,26 +43,60 @@ export function regionalGrids(
   visible?: PokemonEntry[],
 ) {
   return REGIONS.map((region) => {
-    const regional = visiblePokemon(entries, owned).filter((entry) => pokemonGeneration(entry) === region.generation);
+    const regional = visiblePokemon(entries, owned).filter(
+      (entry) => pokemonGeneration(entry) === region.generation,
+    );
     const obtained = regional.filter((entry) => (owned[entry.id] ?? 0) > 0).length;
     return {
       region,
-      entries: naturalPokemonOrder(visible ? visible.filter(entry => pokemonGeneration(entry) === region.generation) : regional),
+      entries: naturalPokemonOrder(
+        visible
+          ? visible.filter((entry) => pokemonGeneration(entry) === region.generation)
+          : regional,
+      ),
       obtained,
       total: regional.length,
       percent: regional.length ? Math.round((obtained / regional.length) * 100) : 0,
       columns: getGridColumns(regional.length),
     };
-  }).filter(group => !visible || group.entries.length > 0);
+  }).filter((group) => !visible || group.entries.length > 0);
 }
 
-export function visiblePokemon(entries: PokemonEntry[], owned: Record<string, number>): PokemonEntry[] {
-  return entries.filter(e => !isSecret(e) || (owned[e.id] ?? 0) > 0);
+export function visiblePokemon(
+  entries: PokemonEntry[],
+  owned: Record<string, number>,
+): PokemonEntry[] {
+  return entries.filter((e) => !isSecret(e) || (owned[e.id] ?? 0) > 0);
 }
 export function naturalPokemonOrder(entries: PokemonEntry[]): PokemonEntry[] {
-  return [...entries].sort((a, b) => a.dexNumber - b.dexNumber || Number(a.kinship.isAlternativeForm) - Number(b.kinship.isAlternativeForm) || a.displayName.localeCompare(b.displayName, "it"));
+  return [...entries].sort(
+    (a, b) =>
+      a.dexNumber - b.dexNumber ||
+      Number(a.kinship.isAlternativeForm) - Number(b.kinship.isAlternativeForm) ||
+      a.displayName.localeCompare(b.displayName, "it"),
+  );
 }
-export function filteredPokemon(entries: PokemonEntry[], owned: Record<string, number>, showUnowned: boolean, query: string): PokemonEntry[] {
-  const needle = query.trim().toLocaleLowerCase("it").replace(/^#0*(?=\d)/, "");
-  return naturalPokemonOrder(visiblePokemon(entries, owned).filter(e => (showUnowned || (owned[e.id] ?? 0) > 0) && (!needle || `${String(e.dexNumber).padStart(3, "0")} ${e.dexNumber} ${e.displayName} ${e.name}`.toLocaleLowerCase("it").includes(needle))));
+export function filteredPokemon(
+  entries: PokemonEntry[],
+  owned: Record<string, number>,
+  showUnowned: boolean,
+  query: string,
+  filters: { rarity?: string; type?: string } = {},
+): PokemonEntry[] {
+  const needle = query
+    .trim()
+    .toLocaleLowerCase("it")
+    .replace(/^#0*(?=\d)/, "");
+  return naturalPokemonOrder(
+    visiblePokemon(entries, owned).filter(
+      (e) =>
+        (showUnowned || (owned[e.id] ?? 0) > 0) &&
+        (!filters.rarity || e.rarityTier === filters.rarity) &&
+        (!filters.type || e.types.includes(filters.type)) &&
+        (!needle ||
+          `${String(e.dexNumber).padStart(3, "0")} ${e.dexNumber} ${e.displayName} ${e.name}`
+            .toLocaleLowerCase("it")
+            .includes(needle)),
+    ),
+  );
 }

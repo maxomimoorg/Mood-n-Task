@@ -33,3 +33,10 @@
 - [x] Negozio XP e investimenti evolutivi vincolati.
 - [x] Ordinamento naturale, regioni filtrate e informazioni.
 - [x] Test, verifica reale, changelog e commit.
+
+## Pokémon — rifiniture interfaccia
+- [x] Allineare i file alla beta b8f44c05.
+- [ ] Filtri persistenti e layout XP/cartucce.
+- [ ] Lightbox e onboarding sintetici.
+- [ ] Spostamento Pokédex e accensione non bloccante.
+- [ ] Test, verifica mobile/desktop e documentazione.

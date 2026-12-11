@@ -1,7 +1,7 @@
 import { createTapCounter } from "@/lib/diagnostics/activation";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { NavAction, useSession } from "@/lib/happitune/session";
 
 // Fuori dal percorso critico di /oggi: caricati in idle dopo il primo render (precache SW = offline ok).
@@ -9,8 +9,12 @@ const loadSettings = () => import("./SettingsDialog");
 const loadDiagnostics = () => import("@/components/diagnostics/DiagnosticsPanel");
 const loadCapture = () => import("@/features/pokemon/CaptureNotification");
 const SettingsDialog = lazy(() => loadSettings().then((m) => ({ default: m.SettingsDialog })));
-const DiagnosticsPanel = lazy(() => loadDiagnostics().then((m) => ({ default: m.DiagnosticsPanel })));
-const CaptureNotification = lazy(() => loadCapture().then((m) => ({ default: m.CaptureNotification })));
+const DiagnosticsPanel = lazy(() =>
+  loadDiagnostics().then((m) => ({ default: m.DiagnosticsPanel })),
+);
+const CaptureNotification = lazy(() =>
+  loadCapture().then((m) => ({ default: m.CaptureNotification })),
+);
 import {
   DndContext,
   closestCenter,
@@ -62,6 +66,7 @@ import {
 } from "@/lib/happitune/sort";
 import { usePokemonModuleActive } from "@/features/pokemon/usePokemonModuleActive";
 import { awardActivityReward, type PokemonReward } from "@/features/pokemon/collection";
+import { beginPokedexFlight, cancelPokedexFlight } from "@/features/pokemon/pokedexFlight";
 import { PokedexIcon, type PokedexIconMode } from "@/features/pokemon/PokedexIcon";
 import {
   PKMN_POKEDEX_ALERT_KEY,
@@ -92,8 +97,12 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
   const pokemonActive = usePokemonModuleActive();
   const [settingsMounted, setSettingsMounted] = useState(false);
   const [diagMounted, setDiagMounted] = useState(false);
-  useEffect(() => { if (settingsOpen) setSettingsMounted(true); }, [settingsOpen]);
-  useEffect(() => { if (diagOpen) setDiagMounted(true); }, [diagOpen]);
+  useEffect(() => {
+    if (settingsOpen) setSettingsMounted(true);
+  }, [settingsOpen]);
+  useEffect(() => {
+    if (diagOpen) setDiagMounted(true);
+  }, [diagOpen]);
   // Prefetch in idle: il primo tap su Impostazioni o una ricompensa non attende il download.
   useEffect(() => {
     const warm = () => {
@@ -436,13 +445,18 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
             </button>
           )}
           {showPokedex ? (
-            <Link
-              to="/collezione"
+            <button
+              type="button"
               aria-label="Apri Collezione Pokémon"
-              className="flex min-w-0 flex-1 items-center justify-center border-none py-0 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={(event) => {
+                const icon = event.currentTarget.querySelector<HTMLElement>("[data-lit]");
+                if (icon) beginPokedexFlight(icon);
+                void navigate({ to: "/collezione" }).catch(() => cancelPokedexFlight());
+              }}
+              className="relative flex min-w-0 flex-1 items-center justify-center border-none py-0 outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <PokedexIcon mode={pokedexMode} className="h-8 w-8 md:h-12 md:w-12" />
-            </Link>
+              <PokedexIcon mode={pokedexMode} className="absolute inset-y-0 aspect-square h-full" />
+            </button>
           ) : null}
         </div>
       )}
@@ -457,7 +471,9 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
         />
       )}
       <Suspense fallback={null}>
-        {settingsMounted ? <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} readOnly={readOnly} /> : null}
+        {settingsMounted ? (
+          <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} readOnly={readOnly} />
+        ) : null}
         {diagMounted ? <DiagnosticsPanel open={diagOpen} onOpenChange={setDiagOpen} /> : null}
       </Suspense>
     </main>

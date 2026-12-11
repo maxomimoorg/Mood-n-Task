@@ -1,3 +1,4 @@
+import { CheckCircle2, Gamepad2, GitBranch } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,40 +36,73 @@ export function StarterOnboarding({
   });
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent className="max-h-[90vh] max-w-sm overflow-y-auto p-4 sm:p-5">
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <DialogContent className="max-h-[90vh] max-w-sm overflow-y-auto border-border bg-background p-4 sm:p-5">
         {done ? (
           <>
             <DialogHeader>
-              <DialogTitle>Che l'avventura abbia inizio!</DialogTitle>
-              <DialogDescription>Ecco come cresce la tua collezione:</DialogDescription>
+              <DialogTitle>Pronto a partire</DialogTitle>
+              <DialogDescription>La tua collezione cresce con te.</DialogDescription>
             </DialogHeader>
-            <ul className="flex flex-col gap-2 text-sm">
-              <li className="rounded-full bg-muted px-3 py-2">✅ Completa attività per ottenere Pokémon, sfere e strumenti.</li>
-              <li className="rounded-full bg-muted px-3 py-2">🎮 Inserisci le cartucce per sbloccare i Pokémon delle rispettive regioni.</li>
-              <li className="rounded-full bg-muted px-3 py-2">🧬 Ottieni le forme base e gli strumenti evolutivi per sbloccare le evoluzioni.</li>
-            </ul>
+            <div className="grid gap-2">
+              {[
+                {
+                  Icon: CheckCircle2,
+                  title: "Attività",
+                  text: "Completa attività, ricevi ricompense.",
+                },
+                {
+                  Icon: Gamepad2,
+                  title: "Cartucce",
+                  text: "Inserisci una regione, sblocca le specie.",
+                },
+                { Icon: GitBranch, title: "Evoluzioni", text: "Trova forme base e strumenti." },
+              ].map(({ Icon, title, text }) => (
+                <div
+                  key={title}
+                  className="flex items-center gap-3 rounded-lg border border-border bg-card p-3"
+                >
+                  <Icon className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                  <div>
+                    <p className="text-sm font-medium">{title}</p>
+                    <p className="text-xs text-muted-foreground">{text}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
             <Button onClick={onClose}>Apri il Pokédex</Button>
           </>
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle>Benvenuto nel mondo dei Pokémon!</DialogTitle>
+              <DialogTitle>Scegli il tuo compagno</DialogTitle>
               <DialogDescription>
-                Sono il Professore. Con la mia Lettera puoi scegliere la regione di partenza e il tuo primo compagno.
+                Una regione, uno starter. Il viaggio inizia qui.
               </DialogDescription>
             </DialogHeader>
             <fieldset>
-              <legend className="mb-1 text-xs font-medium text-muted-foreground">Regione di partenza</legend>
+              <legend className="mb-1 text-xs font-medium text-muted-foreground">
+                Regione di partenza
+              </legend>
               <div className="flex flex-wrap gap-1">
                 {REGIONS.map((r) => (
                   <button
                     key={r.id}
                     type="button"
                     aria-pressed={r.id === regionId}
-                    onClick={() => { setRegionId(r.id); setStarterId(null); }}
+                    onClick={() => {
+                      setRegionId(r.id);
+                      setStarterId(null);
+                    }}
                     className={`rounded-full border px-2.5 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      r.id === regionId ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"
+                      r.id === regionId
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-card hover:bg-muted"
                     }`}
                   >
                     {r.nameIt} <span className="opacity-70">{romanGeneration(r.generation)}</span>
@@ -77,7 +111,9 @@ export function StarterOnboarding({
               </div>
             </fieldset>
             <fieldset>
-              <legend className="mb-1 text-xs font-medium text-muted-foreground">Scegli lo starter</legend>
+              <legend className="mb-1 text-xs font-medium text-muted-foreground">
+                Scegli lo starter
+              </legend>
               <div className="grid grid-cols-3 gap-2">
                 {starters.map((entry) => (
                   <button
@@ -86,7 +122,9 @@ export function StarterOnboarding({
                     aria-pressed={entry.id === starterId}
                     onClick={() => setStarterId(entry.id)}
                     className={`flex flex-col items-center rounded-lg border p-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      entry.id === starterId ? "border-primary bg-primary/10" : "border-border bg-card hover:bg-muted"
+                      entry.id === starterId
+                        ? "border-primary bg-primary/10"
+                        : "border-border bg-card hover:bg-muted"
                     }`}
                   >
                     <CachedAssetImage src={pokemonImageUrl(entry)} alt="" className="h-14 w-14" />

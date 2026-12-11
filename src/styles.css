@@ -184,8 +184,13 @@
   --pkmn-heart-empty: oklch(0.8 0 0);
   --pkmn-heart-fill: oklch(0.65 0.29 350);
 }
-.pkmn-locked-sprite { filter: brightness(0.09) grayscale(100%); }
-.pkmn-obtainable { opacity: 0.2; filter: saturate(1.05); }
+.pkmn-locked-sprite {
+  filter: brightness(0.09) grayscale(100%);
+}
+.pkmn-obtainable {
+  opacity: 0.2;
+  filter: saturate(1.05);
+}
 .pkmn-heart {
   width: 24px;
   height: 24px;
@@ -211,7 +216,8 @@
 .pkmn-capture-cloud {
   pointer-events: auto;
   position: absolute;
-  top: 50%; left: 50%;
+  top: 50%;
+  left: 50%;
   transform: translate(-50%, -50%);
   width: min(390px, calc(100% - 32px));
   min-height: 178px;
@@ -226,27 +232,87 @@
   isolation: isolate;
   animation: pkmn-cloud-in 300ms ease-out;
 }
-.pkmn-capture-cloud:hover { background: transparent; }
+.pkmn-capture-cloud:hover {
+  background: transparent;
+}
 .pkmn-capture-cloud::before {
   content: "";
-  position: absolute; inset: 0;
+  position: absolute;
+  inset: 0;
   z-index: -1;
   background: var(--pkmn-notice);
   border: 1px solid var(--pkmn-notice-border);
   border-radius: 48% 48% 25% 25% / 70% 70% 35% 35%;
-  mask: radial-gradient(ellipse 18% 38% at 50% 38%, var(--foreground) 98%, transparent 100%), radial-gradient(ellipse 22% 32% at 30% 52%, var(--foreground) 98%, transparent 100%), radial-gradient(ellipse 22% 32% at 70% 52%, var(--foreground) 98%, transparent 100%), radial-gradient(ellipse 50% 32% at 50% 73%, var(--foreground) 98%, transparent 100%);
+  mask:
+    radial-gradient(ellipse 18% 38% at 50% 38%, var(--foreground) 98%, transparent 100%),
+    radial-gradient(ellipse 22% 32% at 30% 52%, var(--foreground) 98%, transparent 100%),
+    radial-gradient(ellipse 22% 32% at 70% 52%, var(--foreground) 98%, transparent 100%),
+    radial-gradient(ellipse 50% 32% at 50% 73%, var(--foreground) 98%, transparent 100%);
   backdrop-filter: blur(8px);
   filter: drop-shadow(0 8px 16px var(--pkmn-cloud-shadow));
 }
 .pkmn-capture-sprite {
   position: absolute;
-  width: 104px; height: 104px;
-  top: 5px; left: calc(50% - 52px);
+  width: 104px;
+  height: 104px;
+  top: 5px;
+  left: calc(50% - 52px);
   animation: pkmn-cloud-float 1600ms ease-in-out infinite;
 }
-.pkmn-capture-info { display: block; text-align: center; line-height: 1.5; overflow-wrap: anywhere; }
-@keyframes pkmn-cloud-in { from { opacity: 0; scale: 0.7; } to { opacity: 1; scale: 1; } }
-@keyframes pkmn-cloud-float { 50% { translate: 0 -4px; } }
+.pkmn-capture-info {
+  display: block;
+  text-align: center;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+@keyframes pkmn-cloud-in {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes pkmn-cloud-float {
+  50% {
+    translate: 0 -4px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .pkmn-capture-cloud, .pkmn-capture-sprite { animation: none; }
+  .pkmn-capture-cloud,
+  .pkmn-capture-sprite {
+    animation: none;
+  }
+}
+
+/* Filtri del Pokédex e sprite condiviso fra le pagine. */
+.pkmn-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 7.5rem;
+  border-radius: 999px;
+  background: var(--foreground);
+  color: var(--background);
+  padding: 4px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pkmn-filter-pill:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.pkmn-filter-menu {
+  background: var(--popover);
+  color: var(--popover-foreground);
+  max-height: min(60vh, 380px);
+}
+.pkmn-pokedex-flight {
+  position: fixed;
+  z-index: 80;
+  pointer-events: none;
+  transform-origin: top left;
 }

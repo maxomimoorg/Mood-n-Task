@@ -7,7 +7,9 @@ export const PKMN_POKEDEX_CLOSED_KEY = "pkmn_pokedex_just_closed";
  * Onda quadra dell'accensione (ms), ricavata dal riferimento: si parte da spento
  * e si alternano spento/acceso; dopo l'ultimo segmento resta acceso.
  */
-export const POWER_ON_WAVE = [12, 16, 12, 16, 12, 16, 12, 18, 26, 60, 20, 190, 4, 6, 8, 6, 30];
+export const POWER_ON_WAVE = [
+  40, 60, 40, 60, 40, 60, 40, 60, 100, 160, 60, 600, 20, 40, 40, 40, 40,
+];
 
 /** Lampeggio dopo una ricompensa: 1 s spento, 0,3 s acceso. */
 export const ALERT_OFF_MS = 1000;

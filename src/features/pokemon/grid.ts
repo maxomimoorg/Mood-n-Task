@@ -46,17 +46,17 @@ export function regionalGrids(
     const regional = visiblePokemon(entries, owned).filter(
       (entry) => pokemonGeneration(entry) === region.generation,
     );
-    const obtained = regional.filter((entry) => (owned[entry.id] ?? 0) > 0).length;
+    // Con filtri attivi il conteggio riflette il sottoinsieme filtrato della regione.
+    const subset = visible
+      ? visible.filter((entry) => pokemonGeneration(entry) === region.generation)
+      : regional;
+    const obtained = subset.filter((entry) => (owned[entry.id] ?? 0) > 0).length;
     return {
       region,
-      entries: naturalPokemonOrder(
-        visible
-          ? visible.filter((entry) => pokemonGeneration(entry) === region.generation)
-          : regional,
-      ),
+      entries: naturalPokemonOrder(subset),
       obtained,
-      total: regional.length,
-      percent: regional.length ? Math.round((obtained / regional.length) * 100) : 0,
+      total: subset.length,
+      percent: subset.length ? Math.round((obtained / subset.length) * 100) : 0,
       columns: getGridColumns(regional.length),
     };
   }).filter((group) => !visible || group.entries.length > 0);

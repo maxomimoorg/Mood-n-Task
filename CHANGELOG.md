@@ -2,6 +2,14 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
+## 2026-12-11 — Rifiniture filtri, volo Pokédex e cartucce
+- **Volo Pokédex**: l'animazione FLIP (320 ms) non viene più interrotta dal doppio montaggio di React; l'icona di arrivo riappare a fine volo insieme all'onda.
+- **Filtri**: la pillola di un'opzione specifica prende sfondo e testo del badge; nessuna persistenza, i filtri ripartono vuoti a ogni apertura.
+- **Conteggi regionali relativi**: con filtri o ricerca, ogni regione mostra posseduti/totale del sottoinsieme filtrato.
+- **Toast cartuccia**: bordo nel colore della cartuccia inserita, neutro all'espulsione.
+- **Filtri contestuali**: "Tipo" disattivato in Sfere/Oggetti, entrambi disattivati in Cartucce; la rarità e la ricerca filtrano anche sfere e oggetti.
+- **Saldo XP** centrato nel riquadro.
+
 ## 2026-12-11 — Filtri Pokédex, animazione di volo e sintesi interfaccia
 - **Filtri persistenti**: due pillole bianche ("Rarità" e "Tipo") aprono menu a tendina a tema scuro per filtrare la griglia; la selezione si conserva tra le sessioni in `localStorage`.
 - **Layout testata Pokédex**: saldo XP a sinistra (allargato per numeri a 4+ cifre) e selettore cartuccia a destra; switch "Mostra non ottenuti" allineato sulla stessa riga.

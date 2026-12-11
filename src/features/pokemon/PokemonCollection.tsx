@@ -1,5 +1,10 @@
 import { PokemonFilterMenu } from "./PokemonFilterMenu";
-import { readPokemonFilters, savePokemonFilters, type PokemonFilters } from "./filters";
+import {
+  EMPTY_FILTERS,
+  cartridgeToastBorder,
+  filterInventory,
+  type PokemonFilters,
+} from "./filters";
 import { PixelHeart } from "./PixelHeart";
 import {
   Accordion,
@@ -84,15 +89,9 @@ export function PokemonCollection() {
   );
   const [showUnowned, setShowUnowned] = useState(false);
   const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState<PokemonFilters>({ rarity: "", type: "" });
-  useEffect(() => {
-    setFilters(readPokemonFilters(window.localStorage));
-  }, []);
-  const changeFilter = (key: keyof PokemonFilters, value: string) => {
-    const next = { ...filters, [key]: value };
-    setFilters(next);
-    savePokemonFilters(window.localStorage, next);
-  };
+  const [filters, setFilters] = useState<PokemonFilters>(EMPTY_FILTERS);
+  const changeFilter = (key: keyof PokemonFilters, value: string) =>
+    setFilters((current) => ({ ...current, [key]: value }));
   const [pokemon, setPokemon] = useState<PokemonEntry[]>([]);
   const [balls, setBalls] = useState<BallEntry[]>([]);
   const [items, setItems] = useState<ItemEntry[]>([]);
@@ -118,7 +117,7 @@ export function PokemonCollection() {
         style: {
           background: "rgb(9 9 11 / 0.95)",
           color: "rgb(250 250 250)",
-          border: "1px solid rgb(39 39 42)",
+          border: cartridgeToastBorder(regionForCartridge(id)?.id),
         },
       },
     );
@@ -167,10 +166,14 @@ export function PokemonCollection() {
   const pokemonGrid = collectionGrid(visibleCatalog, collection.pokemon, showUnowned);
   const inventoryEntries =
     inventoryTab === "balls"
-      ? balls
-      : items.filter((entry) =>
-          inventoryTab === "cartridges" ? isCartridge(entry) : !isCartridge(entry),
-        );
+      ? filterInventory(balls, filters.rarity, query)
+      : inventoryTab === "cartridges"
+        ? items.filter(isCartridge)
+        : filterInventory(
+            items.filter((entry) => !isCartridge(entry)),
+            filters.rarity,
+            query,
+          );
   const inventoryCounts = inventoryTab === "balls" ? collection.balls : collection.items;
   const inventoryGrid = collectionGrid<BallEntry | ItemEntry>(
     inventoryEntries,
@@ -303,7 +306,7 @@ export function PokemonCollection() {
             XP
           </span>
           <span
-            className="text-sm font-semibold leading-tight text-foreground"
+            className="block w-full text-center text-sm font-semibold leading-tight text-foreground"
             data-testid="free-xp"
           >
             {collection.xp}
@@ -334,12 +337,14 @@ export function PokemonCollection() {
           <PokemonFilterMenu
             kind="rarity"
             value={filters.rarity}
+            disabled={inventoryTab === "cartridges"}
             options={RARITY_ORDER}
             onChange={(value) => changeFilter("rarity", value)}
           />
           <PokemonFilterMenu
             kind="type"
             value={filters.type}
+            disabled={inventoryTab !== "pokemon"}
             options={[...new Set(pokemon.flatMap((entry) => entry.types))].sort((a, b) =>
               typeStyle(a).label.localeCompare(typeStyle(b).label, "it"),
             )}

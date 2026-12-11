@@ -36,7 +36,8 @@
 
 ## Pokémon — rifiniture interfaccia
 - [x] Allineare i file alla beta b8f44c05.
-- [ ] Filtri persistenti e layout XP/cartucce.
-- [ ] Lightbox e onboarding sintetici.
-- [ ] Spostamento Pokédex e accensione non bloccante.
-- [ ] Test, verifica mobile/desktop e documentazione.
+- [x] Filtri persistenti e layout XP/cartucce.
+- [x] Lightbox e onboarding sintetici.
+- [x] Spostamento Pokédex e accensione non bloccante.
+- [x] Test, verifica mobile/desktop e documentazione.
+

@@ -2,6 +2,13 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
+## 2026-12-11 — Filtri Pokédex, animazione di volo e sintesi interfaccia
+- **Filtri persistenti**: due pillole bianche ("Rarità" e "Tipo") aprono menu a tendina a tema scuro per filtrare la griglia; la selezione si conserva tra le sessioni in `localStorage`.
+- **Layout testata Pokédex**: saldo XP a sinistra (allargato per numeri a 4+ cifre) e selettore cartuccia a destra; switch "Mostra non ottenuti" allineato sulla stessa riga.
+- **Animazione di volo Pokédex**: aprendo la collezione da "Umore e attività", l'icona compie uno spostamento lineare continuo fino all'header, seguito da uno sfarfallio di accensione di 1,5 secondi senza bloccare l'interazione.
+- **Onboarding e tutorial sintetici**: mini-tutorial iniziale ridisegnato a tre schede compatte (Attività, Cartucce, Evoluzioni); starter di Kanto estesi a Pikachu ed Eevee.
+- **Lightbox compatti**: rimosse istruzioni superflue, note di duplicati ed evoluzione ridotte a una riga e pannello del negozio compattato su riga orizzontale.
+- **Test**: aggiunta suite `pokemon-filters.test.ts` per filtri, persistenza e griglie regionali (123 test complessivi superati).
 
 ## Modulo Pokémon — parità rarità, notifica in basso, avvio rapido
 - Probabilità: ogni collezionabile ottenibile della stessa rarità ha lo stesso peso, a prescindere dalla tipologia.

@@ -257,7 +257,7 @@ export function percentLabel(value: number): string {
 }
 
 /** Quote di tier: ogni collezionabile ottenibile della stessa rarità ha lo stesso peso, a prescindere dalla tipologia. */
-export const DROP_TIER_WEIGHTS: Record<string, number> = { common: 60, uncommon: 25, rare: 10, "ultra-rare": 4, legendary: 0.9, mythical: 0.1 };
+export const DROP_TIER_WEIGHTS: Record<string, number> = { common: 70, uncommon: 22, rare: 5, "ultra-rare": 2, legendary: 0.7, mythical: 0.3 };
 /** Ammortizzatore K per tier: peso singolo = quota / (N + K), così pochi sbloccati non rubano spazio ai comuni. */
 export const DROP_TIER_SATURATION: Record<string, number> = { common: 0, uncommon: 20, rare: 12, "ultra-rare": 5, legendary: 3, mythical: 2 };
 export function balancedRewardWeights<T extends { rarityTier?: string; dropRatePercent: number; categoryKey: string }>(entries: T[]): T[] {
@@ -268,6 +268,6 @@ export function balancedRewardWeights<T extends { rarityTier?: string; dropRateP
   }
   return entries.map(e => {
     const tier = e.rarityTier || "common";
-    return { ...e, dropRatePercent: (DROP_TIER_WEIGHTS[tier] ?? 60) / Math.max(1, (counts.get(tier) ?? 1) + (DROP_TIER_SATURATION[tier] ?? 0)) };
+    return { ...e, dropRatePercent: (DROP_TIER_WEIGHTS[tier] ?? 70) / Math.max(1, (counts.get(tier) ?? 1) + (DROP_TIER_SATURATION[tier] ?? 0)) };
   });
 }

@@ -24,11 +24,11 @@ describe("quote bilanciate", () => {
     const entries = ["pokemon", "ball", "item", "cartridge"].flatMap((categoryKey, i) => Array.from({ length: (i + 1) * 3 }, () => ({ categoryKey, rarityTier: "uncommon", dropRatePercent: Math.random() * 10 })));
     const weights = new Set(balancedRewardWeights(entries).map(e => e.dropRatePercent.toFixed(9)));
     expect(weights.size).toBe(1);
-    expect(balancedRewardWeights(entries).reduce((sum, e) => sum + e.dropRatePercent, 0)).toBeCloseTo(25 * 30 / (30 + 20));
+    expect(balancedRewardWeights(entries).reduce((sum, e) => sum + e.dropRatePercent, 0)).toBeCloseTo(22 * 30 / (30 + 20));
   });
   it("i tier mantengono fra loro le proprie quote", () => {
     const result = balancedRewardWeights([{ categoryKey: "pokemon", rarityTier: "common", dropRatePercent: 1 }, { categoryKey: "ball", rarityTier: "rare", dropRatePercent: 1 }]);
-    expect(result.map(e => e.dropRatePercent)).toEqual([60, 10 / 13]);
+    expect(result.map(e => e.dropRatePercent)).toEqual([70, 5 / 13]);
   });
 });
 describe("segreti e uovo", () => {

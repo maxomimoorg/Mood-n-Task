@@ -127,8 +127,6 @@ describe("catalogo evolutivo", () => {
     });
 
     expect(parseItemEntries(raw)).toEqual([thunderStone]);
-    expect(parseItemEvolutions(raw)).toEqual([
-      { from: "pikachu", item: "thunder-stone", to: "raichu" },
-    ]);
+    expect(parseItemEvolutions(raw)[0]).toEqual({ from: "pikachu", item: "thunder-stone", to: "raichu" });
   });
 });

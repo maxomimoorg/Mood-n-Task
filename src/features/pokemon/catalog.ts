@@ -208,7 +208,25 @@ export function parseItemEntries(raw: string | null): ItemEntry[] {
   });
 }
 
+/** Evoluzioni con pietra scelte dalla community, aggiunte a quelle del catalogo. */
+export const COMMUNITY_ITEM_EVOLUTIONS: ItemEvolution[] = [
+  { from: "eevee", item: "sun-stone", to: "espeon" },
+  { from: "eevee", item: "moon-stone", to: "umbreon" },
+  { from: "eevee", item: "shiny-stone", to: "sylveon" },
+  { from: "haunter", item: "dusk-stone", to: "gengar" },
+  { from: "cosmoem", item: "sun-stone", to: "solgaleo" },
+  { from: "cosmoem", item: "moon-stone", to: "lunala" },
+  { from: "phantump", item: "dusk-stone", to: "trevenant" },
+];
+
 export function parseItemEvolutions(raw: string | null): ItemEvolution[] {
+  const base = parseCatalogItemEvolutions(raw);
+  if (base.length === 0) return base;
+  const seen = new Set(base.map((e) => `${e.from}|${e.item}|${e.to}`));
+  return [...base, ...COMMUNITY_ITEM_EVOLUTIONS.filter((e) => !seen.has(`${e.from}|${e.item}|${e.to}`))];
+}
+
+function parseCatalogItemEvolutions(raw: string | null): ItemEvolution[] {
   if (!raw) return [];
   try {
     const data = JSON.parse(raw) as { itemEvolutions?: unknown };
@@ -307,6 +325,10 @@ export function isCartridge(entry: ItemEntry): boolean {
 export function isMissingNo(id: string): boolean {
   return ["question_mark", "missingno", "missing-no"].includes(id.toLowerCase());
 }
+/** Pikachu con il berretto di Ash: segreti come Uovo e MissingNo. */
+export const CAP_PIKACHU_IDS = new Set(
+  ["original", "hoenn", "sinnoh", "unova", "kalos", "alola", "partner", "world"].map((form) => `pikachu__${form}`),
+);
 export function isSecret(entry: Pick<PokemonEntry, "id">): boolean {
-  return entry.id === "egg" || isMissingNo(entry.id);
+  return entry.id === "egg" || isMissingNo(entry.id) || CAP_PIKACHU_IDS.has(entry.id);
 }

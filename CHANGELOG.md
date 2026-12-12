@@ -2,6 +2,12 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
+## 2026-12-12 — Fattore K, nuova notifica, Pikachu segreti ed evoluzioni con pietra
+- Estrazione: peso singolo = quota tier / (N + K), con K common 0, uncommon 20, rare 12, ultra-rare 5, legendary 3, mythical 2; pool unico condiviso fra tutte le tipologie.
+- Notifica di ottenimento: 5 s, centrata, bordo del colore di rarità, sprite grande centrato sopra su disco scuro sfocato senza bordo; righe Pokémon: nome + XP / tipi, gen, stadio, linea completata / sfere consumate.
+- Le 8 forme di Pikachu col berretto sono segrete come Uovo e MissingNo.
+- Nuove evoluzioni con pietra: Espeon (Pietra Solare), Umbreon (Pietra Lunare), Sylveon (Pietrabrillo), Gengar e Trevenant (Pietranotte), Solgaleo (Pietra Solare), Lunala (Pietra Lunare); i prezzi delle pietre si ricalcolano di conseguenza.
+
 ## 2026-12-11 — Rifiniture filtri, volo Pokédex e cartucce
 - **Volo Pokédex**: l'animazione FLIP (320 ms) non viene più interrotta dal doppio montaggio di React; l'icona di arrivo riappare a fine volo insieme all'onda.
 - **Filtri**: la pillola di un'opzione specifica prende sfondo e testo del badge; nessuna persistenza, i filtri ripartono vuoti a ogni apertura.

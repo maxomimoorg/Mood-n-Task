@@ -75,7 +75,7 @@ describe("ricompense della Collezione Pokémon", () => {
   it("eroga un Pokémon quando la scelta casuale cade nel gruppo Pokémon", () => {
     const result = grantActivityReward(withKanto(), {
       ...input("2026-12-09"),
-      random: sequence([0.9, 0]),
+      random: sequence([0.999, 0]),
     });
     expect(result.reward?.kind).toBe("pokemon");
     expect(result.reward?.id).toBe("bulbasaur");
@@ -86,7 +86,7 @@ describe("ricompense della Collezione Pokémon", () => {
 
   it("raddoppia gli XP per un Pokémon già posseduto", () => {
     const state = { ...withKanto(), pokemon: { bulbasaur: 1 } };
-    const result = grantActivityReward(state, { ...input("2026-12-09"), random: sequence([0.9, 0]) });
+    const result = grantActivityReward(state, { ...input("2026-12-09"), random: sequence([0.999, 0]) });
     expect(result.reward?.duplicate).toBe(true);
     expect(result.reward?.xp).toBe(6);
     expect(result.state.pokemon["bulbasaur"]).toBe(1);

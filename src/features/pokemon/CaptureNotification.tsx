@@ -16,9 +16,9 @@ import { pokemonGeneration } from "./progression";
 import { scheduleChanceRefresh } from "./chances";
 import type { PokemonReward } from "./collection";
 
-export const CAPTURE_NOTICE_DURATION = 3500;
+export const CAPTURE_NOTICE_DURATION = 5000;
 
-/** Notifica "Poké-Capsule": capsula informativa in basso a sinistra, cerchio con sprite in basso a destra. */
+/** Notifica "Poké-Capsule": capsula centrata con bordo di rarità, con sprite centrato sporgente sopra. */
 export function CaptureNotification({ reward, onClose }: { reward: PokemonReward; onClose: () => void }) {
   useEffect(() => {
     // Le probabilità cambiano dopo ogni ottenimento: ricalcolo in background.
@@ -33,8 +33,6 @@ export function CaptureNotification({ reward, onClose }: { reward: PokemonReward
     ? readBallEntries(storage).find((e) => e.id === reward.id)
     : reward.kind === "item" ? readItemEntries(storage).find((e) => e.id === reward.id) : undefined;
   const rarity = rarityStyle((pokemon ?? other)?.rarityTier ?? "common");
-  const firstType = pokemon?.types[0];
-  const border = firstType ? typeStyle(firstType).background : rarity.background;
   const src = reward.kind === "pokemon" ? pokemonImageUrl(reward) : reward.kind === "ball" ? ballImageUrl(reward) : itemImageUrl(reward);
   const generation = pokemon ? pokemonGeneration(pokemon) : null;
   const region = generation ? REGIONS.find((r) => r.generation === generation) : undefined;
@@ -42,54 +40,51 @@ export function CaptureNotification({ reward, onClose }: { reward: PokemonReward
     ? "Sfera"
     : other && "category" in other && other.category ? other.category : "Strumento";
 
+  const ballsLine = `Sfere consumate: ${reward.ballsUsed && reward.ballsUsed.length > 0 ? reward.ballsUsed.map((id) => ballName(id)).join(", ") : "nessuna"}`;
+
   return (
     <div className="pkmn-capture" role="status" aria-live="polite">
       <button
         type="button"
         onClick={onClose}
         aria-label="Chiudi notifica ricompensa"
-        className="pointer-events-auto absolute inset-x-3 bottom-4 mx-auto flex max-w-xl items-end gap-2 text-left text-white"
+        className="pointer-events-auto fixed bottom-6 left-1/2 flex w-[92vw] max-w-md -translate-x-1/2 flex-col items-center text-center text-white"
       >
+        <span className={`relative z-10 -mb-8 flex items-center justify-center rounded-full bg-zinc-950/70 backdrop-blur-md ${pokemon ? "h-24 w-24" : "h-16 w-16"}`}>
+          <CachedAssetImage src={src} alt="" className={pokemon ? "h-24 w-24" : "h-12 w-12"} />
+        </span>
         <span
-          className={`min-w-0 flex-1 rounded-3xl border-2 bg-zinc-950/90 backdrop-blur-md ${pokemon ? "px-3 py-1.5" : "px-3 py-1"}`}
-          style={{ borderColor: border }}
+          className="block w-full rounded-3xl border-2 bg-zinc-950/90 px-4 pb-2 pt-9 backdrop-blur-md"
+          style={{ borderColor: rarity.background }}
         >
           {pokemon ? (
             <>
-              <span className="flex flex-wrap items-center gap-1 text-sm font-semibold">
+              <span className="flex flex-wrap items-center justify-center gap-x-2 text-base font-semibold">
                 <span className="truncate">{reward.name} #{String(pokemon.dexNumber).padStart(3, "0")}</span>
+                <span className="text-amber-300">+{reward.xp} XP</span>
+              </span>
+              <span className="mt-0.5 flex flex-wrap items-center justify-center gap-1.5 text-xs">
                 {pokemon.types.map((type) => {
                   const style = typeStyle(type);
                   return (
-                    <span key={type} className="rounded-full px-1.5 text-[10px] font-medium" style={{ backgroundColor: style.background, color: style.color }}>
+                    <span key={type} className="rounded-full px-1.5 text-[11px] font-medium" style={{ backgroundColor: style.background, color: style.color }}>
                       {style.label}
                     </span>
                   );
                 })}
-                {generation ? <span className="text-[10px] font-normal text-zinc-300">Gen {romanGeneration(generation)}{region ? ` · ${region.nameIt}` : ""}</span> : null}
-              </span>
-              <span className="flex flex-wrap items-center gap-x-2 text-xs">
-                <span className="font-semibold text-amber-300">+{reward.xp} XP</span>
+                {generation ? <span className="text-zinc-300">Gen {romanGeneration(generation)}{region ? ` · ${region.nameIt}` : ""}</span> : null}
                 <span className="text-zinc-300">{stageLabel(pokemon)}</span>
                 {reward.lineCompleted ? <span className="text-emerald-300">Linea evolutiva completata ✔</span> : null}
               </span>
-              <span className="block truncate text-[11px] text-zinc-400">
-                Sfere consumate: {reward.ballsUsed && reward.ballsUsed.length > 0 ? reward.ballsUsed.map((id) => ballName(id)).join(", ") : "Nessuna"}
-              </span>
+              <span className="mt-0.5 block truncate text-xs text-zinc-400">{ballsLine}</span>
             </>
           ) : (
-            <span className="flex items-center gap-2 text-xs">
+            <span className="flex items-center justify-center gap-2 text-sm">
               <span className="truncate font-semibold">{reward.name}</span>
               <span className="text-zinc-400">{category}</span>
-              <span className="ml-auto shrink-0 font-semibold text-amber-300">+{reward.xp} XP</span>
+              <span className="shrink-0 font-semibold text-amber-300">+{reward.xp} XP</span>
             </span>
           )}
-        </span>
-        <span
-          className={`flex shrink-0 items-center justify-center rounded-full border-2 bg-zinc-950/90 backdrop-blur-md ${pokemon ? "h-24 w-24" : "h-14 w-14"}`}
-          style={{ borderColor: border }}
-        >
-          <CachedAssetImage src={src} alt="" className={pokemon ? "h-20 w-20" : "h-10 w-10"} />
         </span>
       </button>
     </div>

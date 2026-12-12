@@ -35,3 +35,4 @@
 - Ball affinity math follows the pkmn source in ballAffinity.ts; the same contributor map weights activity draws and decrements one of each contributing ball, including duplicates. Why: the consumed balls must be exactly those contributing to the catch.
 - CaptureNotification queues activity rewards in DayView and coordinates both notices with one dismissal timer; CachedAssetImage deduplicates static frames and clears its memory cache on module removal. Why: rapid rewards remain visible without repeated image decoding or residual downloaded graphics.
 - Confirmation overlays render above ordinary dialogs. Why: confirmations opened inside Settings must remain visible and clickable.
+- Tier share / (N + K) via `DROP_TIER_SATURATION`. Why: few uncommons must not outweigh commons.

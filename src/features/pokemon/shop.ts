@@ -1,5 +1,5 @@
 import { collectionMeanRank, getAffinityMultiplier } from "./ballAffinity";
-import { isCartridge, isSecret, type BallEntry, type ItemEntry, type ItemEvolution, type PokemonEntry } from "./catalog";
+import { ASH_CAP_ID, CAP_PIKACHU_IDS, isCartridge, isSecret, isSecretItem, type BallEntry, type ItemEntry, type ItemEvolution, type PokemonEntry } from "./catalog";
 import { PROFS_LETTER_ID, isStarterEntry, pokemonGeneration, xpForRarity, type ProgressionState } from "./progression";
 
 export const SHOP_MIN_XP = 9;
@@ -11,7 +11,7 @@ type Kind = "ball" | "item";
 
 /** L'Uovo è un Pokémon: mai in vendita. Le cartucce non si acquistano. */
 export function isShopEntry(entry: BallEntry | ItemEntry, kind: Kind) {
-  if (entry.id === "egg") return false;
+  if (entry.id === "egg" || isSecretItem(entry)) return false;
   return !(kind === "item" && "category" in entry && isCartridge(entry));
 }
 
@@ -19,6 +19,7 @@ const BASES = [18, 55, 140, 320, 550, 800];
 
 interface ScoreContext {
   species: PokemonEntry[];
+  capPikachu: PokemonEntry[];
   byId: Map<string, PokemonEntry>;
   evolutions: ItemEvolution[];
   genSize: Map<number, number>;
@@ -35,7 +36,7 @@ function scoreContext(all: PokemonEntry[], evolutions: ItemEvolution[]): ScoreCo
     genSize.set(g, (genSize.get(g) ?? 0) + 1);
   }
   const inventory = { pokemon: Object.fromEntries(species.map((p) => [p.id, 1])), items: Object.fromEntries(evolutions.map((e) => [e.item, 1])), pokemonDraws: 60 };
-  return { species, byId: new Map(species.map((p) => [p.id, p])), evolutions, genSize, inventory, mean: collectionMeanRank(species, inventory) };
+  return { species, capPikachu: all.filter((p) => CAP_PIKACHU_IDS.has(p.id)), byId: new Map(species.map((p) => [p.id, p])), evolutions, genSize, inventory, mean: collectionMeanRank(species, inventory) };
 }
 
 /** K = media sui bersagli di R_tier × (1 + 100 / N_gen). */
@@ -62,6 +63,7 @@ function rawScore(entry: BallEntry | ItemEntry, kind: Kind, ctx: ScoreContext) {
   }
   const targetEntries = entry.id === PROFS_LETTER_ID
     ? ctx.species.filter(isStarterEntry)
+    : entry.id === ASH_CAP_ID ? ctx.capPikachu
     : [...new Set(ctx.evolutions.filter((e) => e.item === entry.id).map((e) => e.to))].map((id) => ctx.byId.get(id)).filter((p): p is PokemonEntry => !!p);
   const targets = targetEntries.length;
   const multiplier = 1;

@@ -329,6 +329,20 @@ export function isMissingNo(id: string): boolean {
 export const CAP_PIKACHU_IDS = new Set(
   ["original", "hoenn", "sinnoh", "unova", "kalos", "alola", "partner", "world"].map((form) => `pikachu__${form}`),
 );
+/** Oggetto che sblocca i Pikachu con il berretto; si consuma alla loro cattura. */
+export const ASH_CAP_ID = "ash-cap";
+/** Sacchetto: oggetto segreto, mai nelle estrazioni ordinarie né in vendita. */
+export const SEAL_BAG_ID = "seal-bag";
+export function isSecretItem(entry: { id: string }): boolean {
+  return entry.id === SEAL_BAG_ID;
+}
+/** Oggetti mostrati in griglia: quelli segreti solo se posseduti. */
+export function visibleItems<T extends { id: string }>(entries: T[], owned: Record<string, number>): T[] {
+  return entries.filter((entry) => !isSecretItem(entry) || (owned[entry.id] ?? 0) > 0);
+}
+export function uiIconUrl(name: string): string {
+  return `${PKMN_ASSETS_BASE_URL}ui-icons/${name}.png`;
+}
 export function isSecret(entry: Pick<PokemonEntry, "id">): boolean {
   return entry.id === "egg" || isMissingNo(entry.id) || CAP_PIKACHU_IDS.has(entry.id);
 }

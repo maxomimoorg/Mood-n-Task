@@ -1,10 +1,10 @@
 /**
  * Cloudflare Pages Function: /api/pkmn-download?file=...
  * GitHub Releases non invia header CORS: questo endpoint scarica il file lato server
- * dalla release maxomimoorg/pkmn v1.0.0 e lo inoltra al browser con CORS e cache pubblica.
+ * dalla release maxomimoorg/pkmn v1.1.1 e lo inoltra al browser con CORS e cache pubblica.
  * Solo i file in ALLOWED sono accettati (niente proxy aperto).
  */
-const RELEASE_BASE = "https://github.com/maxomimoorg/pkmn/releases/download/v1.0.0/";
+const RELEASE_BASE = "https://github.com/maxomimoorg/pkmn/releases/download/v1.1.1/";
 const ALLOWED = {
   "manifest.json": "application/json; charset=utf-8",
   "pokemon.json": "application/json; charset=utf-8",

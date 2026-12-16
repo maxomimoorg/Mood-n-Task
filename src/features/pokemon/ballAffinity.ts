@@ -172,7 +172,8 @@ export function contributingBalls(
   const byId = new Map(all.map((p) => [p.id, p]));
   const mean = collectionMeanRank(all, inventory);
   return Object.entries(state.balls)
-    .filter(([, count]) => count > 0)
+    // Una sfera disattivata vale come non posseduta: niente boost, niente consumo.
+    .filter(([id, count]) => count > 0 && !state.disabledBalls[id])
     .flatMap(([id]) => {
       const multiplier = getAffinityMultiplier(id, entry, inventory, mean, byId, evolutions);
       return multiplier > 1 ? [{ id, multiplier }] : [];

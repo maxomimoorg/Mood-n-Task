@@ -1,7 +1,9 @@
 import { contributingBalls } from "./ballAffinity";
 import { isPokemonModuleFlagged } from "./pokemonInstaller";
 import {
+  SEAL_BAG_ID,
   isCartridge,
+  isSecretItem,
   readBallEntries,
   readItemEntries,
   readItemEvolutions,
@@ -17,7 +19,10 @@ import {
   boostedWeight,
   consumedOnCatch,
   evolutionBoosts,
+  evolutionTargets,
+  evoXpFor,
   obtainablePokemon,
+  xpCostForRarity,
   xpForRarity,
 } from "./progression";
 import { isLineComplete } from "./evolution";
@@ -36,6 +41,8 @@ export interface CollectionState {
   xp: number;
   /** Barra evolutiva per Pokémon posseduto (XP dei duplicati). */
   evoXp: Record<string, number>;
+  /** Sfere possedute ma disattivate: non aiutano la cattura e non si consumano. */
+  disabledBalls: Record<string, true>;
 }
 
 export interface PokemonReward {
@@ -48,6 +55,8 @@ export interface PokemonReward {
   /** Sfere consumate alla cattura (id). */
   ballsUsed?: string[];
   lineCompleted?: boolean;
+  /** Il duplicato ha fruttato un Sacchetto. */
+  sealBag?: boolean;
 }
 
 export interface RewardInput {
@@ -76,6 +85,7 @@ export function emptyCollection(): CollectionState {
     activeCartridge: null,
     xp: 0,
     evoXp: {},
+    disabledBalls: {},
   };
 }
 
@@ -84,6 +94,18 @@ function parseFavorites(value: unknown): Record<string, boolean> {
   return Object.fromEntries(
     Object.entries(value).filter(([, favorite]) => typeof favorite === "boolean"),
   ) as Record<string, boolean>;
+}
+
+/** Attiva o disattiva una sfera; la quantità posseduta non cambia. */
+export function toggleBall(state: CollectionState, id: string): CollectionState {
+  const disabledBalls = { ...state.disabledBalls };
+  if (disabledBalls[id]) delete disabledBalls[id];
+  else disabledBalls[id] = true;
+  return { ...state, disabledBalls };
+}
+
+export function isBallActive(state: CollectionState, id: string): boolean {
+  return (state.balls[id] ?? 0) > 0 && !state.disabledBalls[id];
 }
 
 export function toggleFavorite(state: CollectionState, id: string): CollectionState {
@@ -99,18 +121,20 @@ function counts(value: unknown): Record<string, number> {
   return result;
 }
 
+function flags(value: unknown): Record<string, true> {
+  const result: Record<string, true> = {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return result;
+  for (const [key, on] of Object.entries(value)) if (on === true) result[key] = true;
+  return result;
+}
+
 export function parseCollection(raw: string | null): CollectionState {
   if (!raw) return emptyCollection();
   try {
     const value = JSON.parse(raw) as Partial<CollectionState> & { assignedXp?: unknown };
     // Migrazione: gli XP investiti manualmente tornano nel saldo libero.
     const legacyXp = Object.values(counts(value.assignedXp)).reduce((sum, n) => sum + n, 0);
-    const claims: Record<string, true> = {};
-    if (value.claims && typeof value.claims === "object" && !Array.isArray(value.claims)) {
-      for (const [key, claimed] of Object.entries(value.claims)) {
-        if (claimed === true) claims[key] = true;
-      }
-    }
+    const claims = flags(value.claims);
     return {
       claims,
       favorites: parseFavorites(value.favorites),
@@ -123,6 +147,7 @@ export function parseCollection(raw: string | null): CollectionState {
           ? Math.floor(value.xp)
           : 0) + legacyXp,
       evoXp: counts(value.evoXp),
+      disabledBalls: flags(value.disabledBalls),
     };
   } catch {
     return emptyCollection();
@@ -182,7 +207,8 @@ type WeightedReward =
   | (PokemonEntry & { kind: "pokemon"; categoryKey: string });
 
 /** Pool reale con pesi finali (tier bilanciati, affinità sfere, boost evolutivi). */
-export function rewardPool(state: CollectionState, input: Omit<RewardInput, "day" | "activityId" | "today" | "random">) {
+export type CatalogInput = Omit<RewardInput, "day" | "activityId" | "today" | "random">;
+export function rewardPool(state: CollectionState, input: CatalogInput) {
   const evolutions = input.itemEvolutions ?? [];
   const pokemonPool = obtainablePokemon(input.pokemon, state, evolutions);
   const ballContributions = new Map(pokemonPool.map((entry) => [entry.id, contributingBalls(entry, state, input.pokemon, evolutions)]));
@@ -190,7 +216,7 @@ export function rewardPool(state: CollectionState, input: Omit<RewardInput, "day
   const boostOf = (id: string) => ((state.pokemon[id] ?? 0) > 0 ? 0 : boosts.get(id)?.boost ?? 0);
   const weighted = balancedRewardWeights<WeightedReward>([
     ...input.balls.map((e) => ({ ...e, kind: "ball" as const, categoryKey: "ball" })),
-    ...(input.items ?? []).map((e) => ({ ...e, dropRatePercent: e.dropRatePercent ?? 0, kind: "item" as const, categoryKey: isCartridge(e) ? "cartridge" : "item" })),
+    ...(input.items ?? []).filter((e) => !isSecretItem(e)).map((e) => ({ ...e, dropRatePercent: e.dropRatePercent ?? 0, kind: "item" as const, categoryKey: isCartridge(e) ? "cartridge" : "item" })),
     ...pokemonPool.map((e) => ({ ...e, kind: "pokemon" as const, categoryKey: "pokemon" })),
   ]);
   const poolTotal = weighted.filter((e) => e.kind === "pokemon").reduce((sum, e) => sum + e.dropRatePercent, 0);
@@ -207,7 +233,7 @@ export function rewardPool(state: CollectionState, input: Omit<RewardInput, "day
 }
 
 /** Probabilità effettive (0–100) normalizzate sul pool reale. */
-export function rewardChances(state: CollectionState, input: Omit<RewardInput, "day" | "activityId" | "today" | "random">): Map<string, number> {
+export function rewardChances(state: CollectionState, input: CatalogInput): Map<string, number> {
   const { entries, guaranteed } = rewardPool(state, input);
   if (guaranteed) return new Map([[guaranteed.id, 100]]);
   const total = entries.reduce((sum, e) => sum + e.dropRatePercent, 0);
@@ -216,19 +242,14 @@ export function rewardChances(state: CollectionState, input: Omit<RewardInput, "
   return result;
 }
 
-/** Logica pura: la chiave giorno+attività rende la ricompensa idempotente. */
-export function grantActivityReward(state: CollectionState, input: RewardInput): GrantResult {
-  const noReward = { state, reward: null };
-  if (!isRewardEligibleDay(input.day, input.today)) return noReward;
-  const claim = `${input.day}:${input.activityId}`;
-  if (state.claims[claim]) return noReward;
-
+/** Una estrazione dal pool reale, con tutti gli effetti sulla collezione (senza chiave di attività). */
+export function drawReward(state: CollectionState, input: CatalogInput & { random?: () => number }): GrantResult {
   const random = input.random ?? Math.random;
   const { entries, guaranteed, ballContributions, boosts } = rewardPool(state, input);
   const selected: WeightedReward | null = guaranteed
     ? { ...guaranteed, kind: "pokemon", categoryKey: "pokemon" }
     : weightedPick(entries, random);
-  if (!selected) return noReward;
+  if (!selected) return { state, reward: null };
 
   const uniqueItem = selected.kind === "item" && (isCartridge(selected) || selected.id === "egg");
   const duplicate = selected.kind === "pokemon" ? (state.pokemon[selected.id] ?? 0) > 0 : uniqueItem && (state.items[selected.id] ?? 0) > 0;
@@ -243,14 +264,12 @@ export function grantActivityReward(state: CollectionState, input: RewardInput):
     duplicate,
   };
   let next: CollectionState = {
-    claims: { ...state.claims, [claim]: true },
+    ...state,
     pokemon: { ...state.pokemon },
     balls: { ...state.balls },
     items: { ...state.items },
-    activeCartridge: state.activeCartridge,
     xp: state.xp + reward.xp,
     evoXp: { ...state.evoXp },
-    favorites: { ...state.favorites },
   };
   if (reward.kind === "ball") next.balls[reward.id] = (next.balls[reward.id] ?? 0) + 1;
   else if (reward.kind === "item") next.items[reward.id] = uniqueItem ? 1 : (next.items[reward.id] ?? 0) + 1;
@@ -263,6 +282,15 @@ export function grantActivityReward(state: CollectionState, input: RewardInput):
       // 50% al saldo, 50% alla barra evolutiva del Pokémon.
       const half = reward.xp / 2;
       next.xp -= half;
+      // Barra già piena e nessuna evoluzione a cui lasciarla: il duplicato frutta un Sacchetto.
+      if (
+        (input.items ?? []).some((item) => item.id === SEAL_BAG_ID) &&
+        evoXpFor(next, entry.id) >= xpCostForRarity(entry.rarityTier) &&
+        evolutionTargets(entry, next, input.pokemon).length === 0
+      ) {
+        next.items[SEAL_BAG_ID] = (next.items[SEAL_BAG_ID] ?? 0) + 1;
+        reward.sealBag = true;
+      }
       next = addEvoXp(next, entry, half);
       return { state: next, reward };
     }
@@ -281,6 +309,53 @@ export function grantActivityReward(state: CollectionState, input: RewardInput):
     reward.lineCompleted = isLineComplete(entry, input.pokemon, next.pokemon);
   }
   return { state: next, reward };
+}
+
+/** Logica pura: la chiave giorno+attività rende la ricompensa idempotente. */
+export function grantActivityReward(state: CollectionState, input: RewardInput): GrantResult {
+  const noReward = { state, reward: null };
+  if (!isRewardEligibleDay(input.day, input.today)) return noReward;
+  const claim = `${input.day}:${input.activityId}`;
+  if (state.claims[claim]) return noReward;
+  const result = drawReward(state, input);
+  if (!result.reward) return noReward;
+  return { state: { ...result.state, claims: { ...state.claims, [claim]: true } }, reward: result.reward };
+}
+
+export const SEAL_BAG_DRAWS = 10;
+export const SEAL_BAG_SELL_XP = 100;
+
+/** Toglie un Sacchetto dall'inventario; null se non ce ne sono. */
+export function takeSealBag(state: CollectionState): CollectionState | null {
+  if ((state.items[SEAL_BAG_ID] ?? 0) < 1) return null;
+  const items = { ...state.items };
+  decrement(items, SEAL_BAG_ID);
+  return { ...state, items };
+}
+
+/** Una estrazione del Sacchetto: pool senza cartuccia inserita, quella attiva resta al suo posto. */
+export function sealBagDraw(state: CollectionState, input: CatalogInput & { random?: () => number }): GrantResult {
+  const result = drawReward({ ...state, activeCartridge: null }, input);
+  return { state: { ...result.state, activeCartridge: state.activeCartridge }, reward: result.reward };
+}
+
+/** Apre un Sacchetto: lo consuma ed esegue le 10 estrazioni. */
+export function openSealBag(state: CollectionState, input: CatalogInput & { random?: () => number }): { state: CollectionState; rewards: PokemonReward[] } {
+  let next = takeSealBag(state);
+  if (!next) return { state, rewards: [] };
+  const rewards: PokemonReward[] = [];
+  for (let i = 0; i < SEAL_BAG_DRAWS; i++) {
+    const result = sealBagDraw(next, input);
+    next = result.state;
+    if (result.reward) rewards.push(result.reward);
+  }
+  return { state: next, rewards };
+}
+
+/** Vende un Sacchetto per 100 XP. */
+export function sellSealBag(state: CollectionState): CollectionState {
+  const next = takeSealBag(state);
+  return next ? { ...next, xp: next.xp + SEAL_BAG_SELL_XP } : state;
 }
 
 /** Collegamento fra il completamento di un'attività e l'archivio locale della collezione. */

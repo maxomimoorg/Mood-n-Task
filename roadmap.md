@@ -41,3 +41,11 @@
 - [x] Spostamento Pokédex e accensione non bloccante.
 - [x] Test, verifica mobile/desktop e documentazione.
 
+
+## Pokémon — sfere attivabili, Cappello di Ash, Sacchetto e installazione
+- [ ] Allineare a beta 67995d8 e passare alla release pkmn v1.1.1.
+- [ ] Sfere animate solo se attive, disattivabili con X rossa.
+- [ ] Pikachu col berretto sbloccati dal Cappello di Ash.
+- [ ] Sacchetto segreto: ottenimento, Apri (10 estrazioni) e Vendi (100 XP).
+- [ ] Avviso di installazione alla prima apertura.
+- [ ] Test, verifica nell'app, CHANGELOG e commit.

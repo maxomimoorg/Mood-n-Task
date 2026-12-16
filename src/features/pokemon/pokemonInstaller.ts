@@ -7,6 +7,8 @@ export const PKMN_ASSETS_BASE_URL = "/pkmn-assets/";
 export const PKMN_DATA_KEY = "pkmn_pokemon_data";
 export const PKMN_ITEMS_KEY = "pkmn_items_data";
 export const PKMN_VERSION_KEY = "pkmn_installed_version";
+/** Release pkmn servita da /api/pkmn-download: tenerla uguale a RELEASE_BASE in functions/api/pkmn-download.js. */
+export const PKMN_RELEASE = "v1.1.1";
 export const PKMN_MODULE_EVENT = "pkmn:module-changed";
 /** Spazio indicativo occupato dal modulo (cataloghi + icone). */
 export const PKMN_APPROX_SIZE_LABEL = "~2,7 MB";
@@ -26,7 +28,8 @@ export interface PokemonManifest {
 }
 
 export function downloadUrl(file: string): string {
-  return `${PKMN_DOWNLOAD_ENDPOINT}?file=${encodeURIComponent(file)}`;
+  // La versione nell'indirizzo evita che una copia in cache della release precedente venga riusata.
+  return `${PKMN_DOWNLOAD_ENDPOINT}?file=${encodeURIComponent(file)}&v=${PKMN_RELEASE}`;
 }
 
 /** Nome del file a partire dall'URL della release indicato nel manifest. */
@@ -77,6 +80,13 @@ async function verify(bytes: Uint8Array, expected: string, label: string) {
 export function isPokemonModuleFlagged(): boolean {
   if (typeof localStorage === "undefined") return false;
   return localStorage.getItem(PKMN_VERSION_KEY) !== null;
+}
+
+/** Vero quando il modulo è installato ma con i dati di una release precedente. */
+export function isPokemonModuleOutdated(): boolean {
+  if (typeof localStorage === "undefined") return false;
+  const installed = localStorage.getItem(PKMN_VERSION_KEY);
+  return installed !== null && installed !== PKMN_RELEASE;
 }
 
 export async function isPokemonModuleInstalled(): Promise<boolean> {

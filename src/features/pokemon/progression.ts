@@ -1,4 +1,4 @@
-import { isSecret, type ItemEvolution, type PokemonEntry } from "./catalog";
+import { ASH_CAP_ID, CAP_PIKACHU_IDS, isSecret, type ItemEvolution, type PokemonEntry } from "./catalog";
 import { REGIONS } from "./catalogInfo";
 
 export const PROFS_LETTER_ID = "profs-letter";
@@ -90,6 +90,12 @@ export function lockReasons(
 ): LockReason[] {
   const reasons: LockReason[] = [];
   const owns = (id: string) => (state.pokemon[id] ?? 0) > 0;
+  if (CAP_PIKACHU_IDS.has(entry.id)) {
+    // Pikachu con il berretto: basta una cartuccia inserita, ma serve il Cappello di Ash.
+    if (activeGeneration(state) === null) reasons.push("cartridge");
+    if ((state.items[ASH_CAP_ID] ?? 0) < 1) reasons.push("item");
+    return reasons;
+  }
   if (isSecret(entry)) return activeGeneration(state) === null ? ["cartridge"] : [];
   if (activeGeneration(state) !== pokemonGeneration(entry)) reasons.push("cartridge");
   if (entry.kinship.stage === "baby" && (state.pokemon["egg"] ?? state.items["egg"] ?? 0) < 1) reasons.push("item");
@@ -130,6 +136,7 @@ export function obtainablePokemon(
 /** Oggetti consumati quando si ottiene per la prima volta il Pokémon. */
 export function consumedOnCatch(entry: PokemonEntry, itemEvolutions: ItemEvolution[]): string[] {
   const consumed: string[] = [];
+  if (CAP_PIKACHU_IDS.has(entry.id)) return [ASH_CAP_ID];
   const item = requiredEvolutionItem(entry, itemEvolutions);
   if (item) consumed.push(item);
   if (isStarterEntry(entry)) consumed.push(PROFS_LETTER_ID);

@@ -2,14 +2,6 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
-## 2026-12-16 — Release pkmn v1.1.1, sfere animate e disattivabili, Cappello di Ash, Sacchetto e PWA
-- **Release pkmn v1.1.1**: catalogo aggiornato con 38 sfere animate in formato APNG, sprite curati e compatibilità con il nuovo pacchetto asset.
-- **Sfere disattivabili**: pulsante nel lightbox per attivare/disattivare ogni sfera posseduta; le sfere disattivate mostrano la X rossa, congelano l'animazione al primo frame e non contribuiscono né vengono consumate durante le catture.
-- **Cappello di Ash e Pikachu col berretto**: le 8 varianti segrete di Pikachu col berretto richiedono il Cappello di Ash per essere ottenute; ogni cattura consuma un'unità dello strumento.
-- **Sacchetto sigillato**: nuovo collezionabile assegnato alla saturazione della barra evolutiva; gestibile dal lightbox con "Apri" (10 estrazioni consecutive di sole sfere e strumenti, senza toccare la cartuccia attiva) o "Vendi" per 100 XP.
-- **Installazione PWA**: banner nativo non invasivo (`beforeinstallprompt`) per l'installazione dell'app con memorizzazione della chiusura.
-- **Test e stabilità**: aggiunte le suite `pokemon-v111.test.ts` e `pwa-install.test.tsx` (144 test complessivi superati).
-
 ## 2026-12-12 — Fattore K, nuova notifica, Pikachu segreti ed evoluzioni con pietra
 - Estrazione: peso singolo = quota tier / (N + K), con K common 0, uncommon 20, rare 12, ultra-rare 5, legendary 3, mythical 2; pool unico condiviso fra tutte le tipologie.
 - Notifica di ottenimento: 5 s, centrata, bordo del colore di rarità, sprite grande centrato sopra su disco scuro sfocato senza bordo; righe Pokémon: nome + XP / tipi, gen, stadio, linea completata / sfere consumate.

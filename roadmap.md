@@ -43,9 +43,9 @@
 
 
 ## Pokémon — sfere attivabili, Cappello di Ash, Sacchetto e installazione
-- [x] Allineare a beta c9603c8 e passare alla release pkmn v1.1.1.
-- [x] Sfere animate solo se attive, disattivabili con X rossa.
-- [x] Pikachu col berretto sbloccati dal Cappello di Ash.
-- [x] Sacchetto segreto: ottenimento, Apri (10 estrazioni solo sfere/oggetti senza cartuccia) e Vendi (100 XP).
-- [x] Avviso di installazione alla prima apertura.
-- [x] Test, verifica nell'app, CHANGELOG e commit.
+- [ ] Allineare a beta c9603c8 e passare alla release pkmn v1.1.1.
+- [ ] Sfere animate solo se attive, disattivabili con X rossa.
+- [ ] Pikachu col berretto sbloccati dal Cappello di Ash.
+- [ ] Sacchetto segreto: ottenimento, Apri (10 estrazioni solo sfere/oggetti senza cartuccia) e Vendi (100 XP).
+- [ ] Avviso di installazione alla prima apertura.
+- [ ] Test, verifica nell'app, CHANGELOG e commit.

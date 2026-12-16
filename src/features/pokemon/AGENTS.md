@@ -1,0 +1,5 @@
+# Pokémon module
+- Badge teams and validation live in `badges.ts`; all six members must debut in the region's generation. Why: one versioned definition keeps awards and board aligned.
+- Unlocks and medal awards are pure transitions in `collection.ts`; persist medal ids before queuing notifications, and grant retroactive medals only when the board opens. Why: reloads and duplicate catches must never award a second bag.
+- The board reuses `PokemonCollection` details and `CachedAssetImage`; activity bonus notices go through `rewardNotifications`. Why: identical details and sequential, offline-capable rewards.
+- Favorites are a component-state AND filter in all four tabs; disabled type/rarity filters do not apply to irrelevant inventory tabs. Why: consistent results without changing canonical Pokédex order.

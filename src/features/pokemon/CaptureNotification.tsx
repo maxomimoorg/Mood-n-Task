@@ -15,6 +15,7 @@ import { rarityStyle, stageLabel, typeStyle } from "./labels";
 import { pokemonGeneration } from "./progression";
 import { scheduleChanceRefresh } from "./chances";
 import type { PokemonReward } from "./collection";
+import { BADGES } from "./badges";
 
 export const CAPTURE_NOTICE_DURATION = 5000;
 
@@ -41,6 +42,7 @@ export function CaptureNotification({ reward, onClose, duration = CAPTURE_NOTICE
     : other && "category" in other && other.category ? other.category : "Strumento";
 
   const ballsLine = `Sfere consumate: ${reward.ballsUsed && reward.ballsUsed.length > 0 ? reward.ballsUsed.map((id) => ballName(id)).join(", ") : "nessuna"}`;
+  const badge = reward.badgeId ? BADGES.find((entry) => entry.id === reward.badgeId) : null;
 
   return (
     <div className="pkmn-capture" role="status" aria-live="polite">
@@ -82,8 +84,8 @@ export function CaptureNotification({ reward, onClose, duration = CAPTURE_NOTICE
           ) : (
             <span className="flex items-center justify-center gap-2 text-sm">
               <span className="truncate font-semibold">{reward.name}</span>
-              <span className="text-zinc-400">{category}</span>
-              <span className="shrink-0 font-semibold text-amber-300">+{reward.xp} XP</span>
+              <span className="text-zinc-400">{badge ? `Medaglia · ${badge.leader.split(" · ")[0]}` : category}</span>
+              <span className="shrink-0 font-semibold text-amber-300">{badge ? "+1 Sacchetto" : `+${reward.xp} XP`}</span>
             </span>
           )}
         </span>

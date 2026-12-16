@@ -21,7 +21,7 @@ describe("filtri Pokémon", () => {
     expect(regionalGrids(pokemon, {}, {}, found).map(g => g.region.id)).toEqual(["johto"]);
   });
   it("i filtri partono vuoti a ogni apertura e non usano localStorage", () => {
-    expect(EMPTY_FILTERS).toEqual({ rarity: "", type: "" });
+    expect(EMPTY_FILTERS).toEqual({ rarity: "", type: "", favoritesOnly: false });
   });
   it("i conteggi regionali riflettono il sottoinsieme filtrato", () => {
     const found = filteredPokemon(pokemon, { bulbasaur: 1 }, true, "", { type: "grass" });

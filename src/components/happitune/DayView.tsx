@@ -65,7 +65,7 @@ import {
   type SortPreference,
 } from "@/lib/happitune/sort";
 import { usePokemonModuleActive } from "@/features/pokemon/usePokemonModuleActive";
-import { awardActivityReward, type PokemonReward } from "@/features/pokemon/collection";
+import { awardActivityReward, rewardNotifications, type PokemonReward } from "@/features/pokemon/collection";
 import { beginPokedexFlight, cancelPokedexFlight } from "@/features/pokemon/pokedexFlight";
 import { PokedexIcon, type PokedexIconMode } from "@/features/pokemon/PokedexIcon";
 import {
@@ -187,7 +187,7 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
         if (reward) {
           setFlag("local", PKMN_POKEDEX_ALERT_KEY, true);
           setPokedexMode("alert");
-          setRewards((queue) => [...queue, reward]);
+          setRewards((queue) => [...queue, ...rewardNotifications(reward)]);
         }
       }
       void refreshDay();

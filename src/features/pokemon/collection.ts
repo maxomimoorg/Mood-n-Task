@@ -28,6 +28,8 @@ import {
   xpForRarity,
 } from "./progression";
 import { isLineComplete } from "./evolution";
+import { MEDAL_BOX_ID, badgeCompleted, badgesForRegion } from "./badges";
+import { cartridgeRegion } from "./catalogInfo";
 
 export const PKMN_COLLECTION_KEY = "pkmn_collection_v1";
 export const PKMN_COLLECTION_EVENT = "pkmn:collection-changed";
@@ -45,6 +47,8 @@ export interface CollectionState {
   evoXp: Record<string, number>;
   /** Sfere possedute ma disattivate: non aiutano la cattura e non si consumano. */
   disabledBalls: Record<string, true>;
+  unlockedBadges: Record<string, boolean>;
+  unlockedBadgeRegions: Record<string, boolean>;
 }
 
 export interface PokemonReward {
@@ -59,6 +63,9 @@ export interface PokemonReward {
   lineCompleted?: boolean;
   /** Il duplicato ha fruttato un Sacchetto. */
   sealBag?: boolean;
+  /** Bonus notices are queued after the primary activity reward. */
+  badgeRewards?: PokemonReward[];
+  badgeId?: string;
 }
 
 export interface RewardInput {
@@ -88,6 +95,8 @@ export function emptyCollection(): CollectionState {
     xp: 0,
     evoXp: {},
     disabledBalls: {},
+    unlockedBadges: {},
+    unlockedBadgeRegions: {},
   };
 }
 
@@ -150,6 +159,8 @@ export function parseCollection(raw: string | null): CollectionState {
           : 0) + legacyXp,
       evoXp: counts(value.evoXp),
       disabledBalls: flags(value.disabledBalls),
+      unlockedBadges: flags(value.unlockedBadges),
+      unlockedBadgeRegions: flags(value.unlockedBadgeRegions),
     };
   } catch {
     return emptyCollection();
@@ -163,6 +174,48 @@ export function readCollection(storage: Storage): CollectionState {
 export function writeCollection(storage: Storage, state: CollectionState): void {
   storage.setItem(PKMN_COLLECTION_KEY, JSON.stringify(state));
   window.dispatchEvent(new Event(PKMN_COLLECTION_EVENT));
+}
+
+/** Only a supported, owned and inserted cartridge can unlock its own board. */
+export function badgeRegionForState(state: CollectionState): string | null {
+  const region = state.activeCartridge ? cartridgeRegion(state.activeCartridge) : null;
+  return region && region.id !== "alola" && (state.items[state.activeCartridge!] ?? 0) > 0
+    ? region.id : null;
+}
+
+export function canUnlockBadgeRegion(state: CollectionState): boolean {
+  const regionId = badgeRegionForState(state);
+  return Boolean(regionId && !state.unlockedBadgeRegions[regionId] && (state.items[MEDAL_BOX_ID] ?? 0) > 0);
+}
+
+export function unlockBadgeRegion(state: CollectionState): CollectionState {
+  const regionId = badgeRegionForState(state);
+  if (!regionId || !canUnlockBadgeRegion(state)) return state;
+  const items = { ...state.items };
+  decrement(items, MEDAL_BOX_ID);
+  return { ...state, items, unlockedBadgeRegions: { ...state.unlockedBadgeRegions, [regionId]: true } };
+}
+
+/** Persistent medal ids make both retroactive and capture-time rewards idempotent. */
+export function awardCompletedBadges(state: CollectionState, regionId: string | null): { state: CollectionState; rewards: PokemonReward[] } {
+  if (!regionId || !state.unlockedBadgeRegions[regionId]) return { state, rewards: [] };
+  const completed = badgesForRegion(regionId).filter((badge) => !state.unlockedBadges[badge.id] && badgeCompleted(badge, state.pokemon));
+  if (completed.length === 0) return { state, rewards: [] };
+  const unlockedBadges = { ...state.unlockedBadges };
+  for (const badge of completed) unlockedBadges[badge.id] = true;
+  return {
+    state: { ...state, unlockedBadges, items: { ...state.items, [SEAL_BAG_ID]: (state.items[SEAL_BAG_ID] ?? 0) + completed.length } },
+    rewards: completed.map((badge) => ({ kind: "item", id: SEAL_BAG_ID, name: "Sacchetto", file: "seal-bag.png", xp: 0, duplicate: false, badgeId: badge.id })),
+  };
+}
+
+function finishReward(state: CollectionState, reward: PokemonReward): GrantResult {
+  const result = awardCompletedBadges(state, badgeRegionForState(state));
+  return { state: result.state, reward: result.rewards.length ? { ...reward, badgeRewards: result.rewards } : reward };
+}
+
+export function rewardNotifications(reward: PokemonReward): PokemonReward[] {
+  return [reward, ...(reward.badgeRewards ?? [])];
 }
 
 export function localDayKey(date = new Date()): string {
@@ -295,7 +348,7 @@ export function drawReward(state: CollectionState, input: CatalogInput & { rando
         reward.sealBag = true;
       }
       next = addEvoXp(next, entry, half);
-      return { state: next, reward };
+      return finishReward(next, reward);
     }
     next.pokemon[entry.id] = 1;
     for (const item of consumedOnCatch(entry, input.itemEvolutions ?? [])) {
@@ -311,7 +364,7 @@ export function drawReward(state: CollectionState, input: CatalogInput & { rando
     }
     reward.lineCompleted = isLineComplete(entry, input.pokemon, next.pokemon);
   }
-  return { state: next, reward };
+  return finishReward(next, reward);
 }
 
 /** Logica pura: la chiave giorno+attività rende la ricompensa idempotente. */
@@ -350,7 +403,7 @@ export function openSealBag(state: CollectionState, input: CatalogInput & { rand
   for (let i = 0; i < SEAL_BAG_DRAWS; i++) {
     const result = sealBagDraw(next, input);
     next = result.state;
-    if (result.reward) rewards.push(result.reward);
+    if (result.reward) rewards.push(...rewardNotifications(result.reward));
   }
   return { state: next, rewards };
 }

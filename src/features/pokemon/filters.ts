@@ -1,19 +1,23 @@
 export interface PokemonFilters {
   rarity: string;
   type: string;
+  favoritesOnly: boolean;
 }
 /** I filtri vivono solo nello stato del componente: ogni apertura del Pokédex riparte vuota. */
-export const EMPTY_FILTERS: PokemonFilters = { rarity: "", type: "" };
+export const EMPTY_FILTERS: PokemonFilters = { rarity: "", type: "", favoritesOnly: false };
 
 /** Filtra sfere e oggetti per rarità e testo; il tipo non si applica all'inventario. */
 export function filterInventory<T extends { id: string; displayName: string; rarityTier?: string }>(
   entries: readonly T[],
   rarity: string,
   query: string,
+  favoritesOnly = false,
+  favorites: Record<string, boolean> = {},
 ): T[] {
   const q = query.trim().toLocaleLowerCase("it");
   return entries.filter(
     (entry) =>
+      (!favoritesOnly || favorites[entry.id] === true) &&
       (!rarity || entry.rarityTier === rarity) &&
       (!q || entry.displayName.toLocaleLowerCase("it").includes(q) || entry.id.includes(q)),
   );

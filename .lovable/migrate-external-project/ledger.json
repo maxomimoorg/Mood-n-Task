@@ -1,5 +1,23 @@
 [
- {"capability":"beta source and Pokémon module","source":"GitHub Mood-n-Task beta and pkmn","outcome":"imported and optimized without modifying main","status":"verified","next_action":"none"},
- {"capability":"local collection and requested flows","source":"IndexedDB, localStorage and Cache API","outcome":"real install, starter, favorites reload, reward, regions and uninstall tested","status":"verified","next_action":"none"},
- {"capability":"Cloudflare publication, PWA offline and external share/sync","source":"unchanged functions, wrangler.toml and PWA configuration","outcome":"preserved for user export workflow","status":"pending","next_action":"user exports, commits beta and verifies published Cloudflare app"}
+  {
+    "capability": "beta source and Pok\u00e9mon module",
+    "source": "GitHub beta fca6126c5db589b3a2cac357121491f1261a9c25",
+    "outcome": "imported and optimized without modifying main",
+    "status": "in_progress",
+    "next_action": "align files and verify favorites and regional badges"
+  },
+  {
+    "capability": "local collection and requested flows",
+    "source": "IndexedDB, localStorage and Cache API",
+    "outcome": "real install, starter, favorites reload, reward, regions and uninstall tested",
+    "status": "verified",
+    "next_action": "none"
+  },
+  {
+    "capability": "Cloudflare publication, PWA offline and external share/sync",
+    "source": "unchanged functions, wrangler.toml and PWA configuration",
+    "outcome": "preserved for user export workflow",
+    "status": "pending",
+    "next_action": "user exports, commits beta and verifies published Cloudflare app"
+  }
 ]

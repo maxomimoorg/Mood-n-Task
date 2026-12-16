@@ -81,7 +81,8 @@ export function filteredPokemon(
   owned: Record<string, number>,
   showUnowned: boolean,
   query: string,
-  filters: { rarity?: string; type?: string } = {},
+  filters: { rarity?: string; type?: string; favoritesOnly?: boolean } = {},
+  favorites: Record<string, boolean> = {},
 ): PokemonEntry[] {
   const needle = query
     .trim()
@@ -91,6 +92,7 @@ export function filteredPokemon(
     visiblePokemon(entries, owned).filter(
       (e) =>
         (showUnowned || (owned[e.id] ?? 0) > 0) &&
+        (!filters.favoritesOnly || favorites[e.id] === true) &&
         (!filters.rarity || e.rarityTier === filters.rarity) &&
         (!filters.type || e.types.includes(filters.type)) &&
         (!needle ||

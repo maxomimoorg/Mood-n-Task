@@ -8,6 +8,8 @@ import {
 } from "./filters";
 import { CaptureNotification } from "./CaptureNotification";
 import { PixelHeart } from "./PixelHeart";
+import { BadgesBoard } from "./BadgesBoard";
+import { MEDAL_BOX_ID } from "./badges";
 import {
   Accordion,
   AccordionItem,
@@ -81,6 +83,10 @@ import {
 import { rarityStyle, typeStyle } from "./labels";
 import { buildEvolutionLine, type EvolutionStage } from "./evolution";
 import {
+  awardCompletedBadges,
+  badgeRegionForState,
+  canUnlockBadgeRegion,
+  unlockBadgeRegion,
   isBallActive,
   toggleBall,
   openSealBag,
@@ -94,14 +100,14 @@ import {
   type CollectionState,
 } from "./collection";
 
-export function PokemonCollection() {
+export function PokemonCollection({ badgesOpen = false, onCloseBadges = () => {} }: { badgesOpen?: boolean; onCloseBadges?: () => void }) {
   const [inventoryTab, setInventoryTab] = useState<"pokemon" | "balls" | "items" | "cartridges">(
     "pokemon",
   );
   const [showUnowned, setShowUnowned] = useState(false);
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<PokemonFilters>(EMPTY_FILTERS);
-  const changeFilter = (key: keyof PokemonFilters, value: string) =>
+  const changeFilter = (key: "rarity" | "type", value: string) =>
     setFilters((current) => ({ ...current, [key]: value }));
   const [pokemon, setPokemon] = useState<PokemonEntry[]>([]);
   const [balls, setBalls] = useState<BallEntry[]>([]);
@@ -117,6 +123,16 @@ export function PokemonCollection() {
     setBagNoticeIndex((index) => index + 1);
   }, []);
   const openingBag = useRef(false);
+  useEffect(() => {
+    if (!badgesOpen) return;
+    const storage = window.localStorage;
+    const state = readCollection(storage);
+    const result = awardCompletedBadges(state, badgeRegionForState(state));
+    if (result.rewards.length) {
+      writeCollection(storage, result.state);
+      setBagRewards((queue) => [...queue, ...result.rewards]);
+    }
+  }, [badgesOpen]);
   const [chances, setChances] = useState<Map<string, number>>(() => new Map());
   useEffect(() => {
     const sync = () => setChances(cachedRewardChances());
@@ -179,7 +195,7 @@ export function PokemonCollection() {
     lockReasons(entry, collection, pokemon, itemEvolutions, canonicalById);
 
   const filtered = useMemo(
-    () => filteredPokemon(pokemon, collection.pokemon, showUnowned, query, filters),
+    () => filteredPokemon(pokemon, collection.pokemon, showUnowned, query, filters, collection.favorites),
     [pokemon, query, collection, showUnowned, filters],
   );
   const visibleCatalog = visiblePokemon(pokemon, collection.pokemon);
@@ -189,13 +205,15 @@ export function PokemonCollection() {
   const pokemonGrid = collectionGrid(visibleCatalog, collection.pokemon, showUnowned);
   const inventoryEntries =
     inventoryTab === "balls"
-      ? filterInventory(balls, filters.rarity, query)
+      ? filterInventory(balls, filters.rarity, query, filters.favoritesOnly, collection.favorites)
       : inventoryTab === "cartridges"
-        ? items.filter(isCartridge)
+        ? filterInventory(items.filter(isCartridge), "", query, filters.favoritesOnly, collection.favorites)
         : filterInventory(
             visibleItems(items.filter((entry) => !isCartridge(entry)), collection.items),
             filters.rarity,
             query,
+            filters.favoritesOnly,
+            collection.favorites,
           );
   const inventoryCounts = inventoryTab === "balls" ? collection.balls : collection.items;
   const inventoryGrid = collectionGrid<BallEntry | ItemEntry>(
@@ -323,6 +341,7 @@ export function PokemonCollection() {
 
   return (
     <div className="flex flex-col gap-3">
+      {badgesOpen ? <BadgesBoard regionId={regionForCartridge(collection.activeCartridge)?.id ?? null} unlocked={Boolean(badgeRegionForState(collection) && collection.unlockedBadgeRegions[badgeRegionForState(collection)!])} unlockedBadges={collection.unlockedBadges} pokemonById={pokemonById} owned={collection.pokemon} locked={(entry) => locksFor(entry).length > 0} onSelect={(trigger, entry) => openDetail(trigger, pokemonDetail(entry))} onClose={onCloseBadges} /> : <>
       <div className="flex items-stretch gap-2">
         <div className="flex min-w-[5rem] shrink-0 flex-col justify-center rounded-lg border border-border bg-card px-2 py-1 text-left">
           <span className="text-[10px] uppercase leading-none tracking-wide text-muted-foreground">
@@ -357,6 +376,7 @@ export function PokemonCollection() {
           />
         </label>
         <div className="flex min-w-0 items-center gap-1">
+          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1" aria-label="Solo preferiti" aria-pressed={filters.favoritesOnly} onClick={() => setFilters((current) => ({ ...current, favoritesOnly: !current.favoritesOnly }))}><PixelHeart filled={filters.favoritesOnly} /></Button>
           <PokemonFilterMenu
             kind="rarity"
             value={filters.rarity}
@@ -522,6 +542,8 @@ export function PokemonCollection() {
         </div>
       )}
 
+      </>}
+
       {detail ? (
         <SpriteLightbox
           detail={
@@ -574,6 +596,17 @@ export function PokemonCollection() {
               : null
           }
           ballActive={detail.inventory?.kind === "ball" ? isBallActive(collection, detail.id) : undefined}
+          medalPanel={detail.id === MEDAL_BOX_ID ? {
+            enabled: canUnlockBadgeRegion(collection),
+            onUse: () => {
+              const state = readCollection(window.localStorage);
+              const next = unlockBadgeRegion(state);
+              if (next === state) return;
+              writeCollection(window.localStorage, next);
+              toast(`Bacheca ${regionForCartridge(next.activeCartridge)?.nameIt ?? ""} sbloccata`);
+              closeDetail();
+            },
+          } : null}
           onToggleBall={detail.inventory?.kind === "ball" ? () => {
             update((state) => toggleBall(state, detail.id));
             scheduleChanceRefresh();
@@ -915,12 +948,14 @@ function SpriteLightbox({
   ballActive,
   onToggleBall,
   bagPanel,
+  medalPanel,
   onSelectPokemon,
   onClose,
 }: {
   ballActive?: boolean | undefined;
   onToggleBall?: (() => void) | undefined;
   bagPanel: { count: number; busy: boolean; onOpen: () => void; onSell: () => void } | null;
+  medalPanel: { enabled: boolean; onUse: () => void } | null;
   favorite: boolean;
   onToggleFavorite: () => void;
   detail: SpriteDetail;
@@ -1037,6 +1072,8 @@ function SpriteLightbox({
             </p>
           </section>
         ) : null}
+
+        {medalPanel ? <section className="w-full max-w-xs" onClick={(event) => event.stopPropagation()} aria-label="Portamedaglie"><Button className="w-full" size="sm" disabled={!medalPanel.enabled} onClick={medalPanel.onUse}>Usa / Sblocca bacheca</Button></section> : null}
 
         {xpPanel ? (
           <section

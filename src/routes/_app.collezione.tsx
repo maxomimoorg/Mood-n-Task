@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { PokemonCollection } from "@/features/pokemon/PokemonCollection";
 import { finishPokedexFlight } from "@/features/pokemon/pokedexFlight";
 import { PokedexIcon } from "@/features/pokemon/PokedexIcon";
+import { CachedAssetImage } from "@/features/pokemon/CachedAssetImage";
+import { MEDAL_BOX_ID } from "@/features/pokemon/badges";
+import { badgeRegionForState, emptyCollection, PKMN_COLLECTION_EVENT, readCollection } from "@/features/pokemon/collection";
 import {
   PKMN_POKEDEX_ALERT_KEY,
   PKMN_POKEDEX_CLOSED_KEY,
@@ -32,6 +35,17 @@ export const Route = createFileRoute("/_app/collezione")({
 function CollectionPage() {
   const icon = useRef<HTMLSpanElement>(null);
   const [arrived, setArrived] = useState(false);
+  const [badgesOpen, setBadgesOpen] = useState(false);
+  const [collection, setCollection] = useState(emptyCollection);
+  useEffect(() => {
+    const refresh = () => setCollection(readCollection(window.localStorage));
+    refresh();
+    window.addEventListener(PKMN_COLLECTION_EVENT, refresh);
+    return () => window.removeEventListener(PKMN_COLLECTION_EVENT, refresh);
+  }, []);
+  const regionId = badgeRegionForState(collection);
+  const boardLit = Boolean(regionId && collection.unlockedBadgeRegions[regionId]);
+  const boardVisible = (collection.items[MEDAL_BOX_ID] ?? 0) > 0 || Object.values(collection.unlockedBadgeRegions).some(Boolean);
   useEffect(() => {
     if (!icon.current) return;
     return finishPokedexFlight(icon.current, () => setArrived(true));
@@ -44,6 +58,8 @@ function CollectionPage() {
         <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight md:text-4xl">
           Collezione Pokémon
         </h1>
+        <div className="flex shrink-0 items-center gap-1">
+        {boardVisible ? <button type="button" aria-label="Bacheca medaglie" aria-pressed={badgesOpen} data-lit={boardLit ? "on" : "off"} onClick={() => setBadgesOpen((open) => !open)} className="h-11 w-11 rounded-lg p-1 focus-visible:outline-2 focus-visible:outline-ring md:h-14 md:w-14"><CachedAssetImage src="/pkmn-assets/item-icons/medal-box.png" alt="Portamedaglie" still className={`h-full w-full ${boardLit ? "" : "brightness-[0.09] grayscale"}`} /></button> : null}
         <Link
           to="/oggi"
           aria-label="Chiudi Pokédex e torna a Umore e attività"
@@ -54,8 +70,9 @@ function CollectionPage() {
             <PokedexIcon mode={arrived ? "power-on" : "off"} className="h-9 w-9 md:h-12 md:w-12" />
           </span>
         </Link>
+        </div>
       </header>
-      <PokemonCollection />
+      <PokemonCollection badgesOpen={badgesOpen} onCloseBadges={() => setBadgesOpen(false)} />
     </main>
   );
 }

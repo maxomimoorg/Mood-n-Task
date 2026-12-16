@@ -49,3 +49,10 @@
 - [ ] Sacchetto segreto: ottenimento, Apri (10 estrazioni solo sfere/oggetti senza cartuccia) e Vendi (100 XP).
 - [ ] Avviso di installazione alla prima apertura.
 - [ ] Test, verifica nell'app, CHANGELOG e commit.
+
+## Pokémon — preferiti e medaglie
+- [x] Allineare beta fca6126c preservando changelog e roadmap GitHub.
+- [ ] Filtro preferiti combinato nelle quattro schede.
+- [ ] 68 squadre regionali, sblocco bacheche e premi idempotenti.
+- [ ] Bacheca minimale, lightbox e notifiche accodate.
+- [ ] Test, anteprima mobile/desktop, documentazione e commit.

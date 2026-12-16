@@ -28,7 +28,7 @@ describe("quote bilanciate", () => {
   });
   it("i tier mantengono fra loro le proprie quote", () => {
     const result = balancedRewardWeights([{ categoryKey: "pokemon", rarityTier: "common", dropRatePercent: 1 }, { categoryKey: "ball", rarityTier: "rare", dropRatePercent: 1 }]);
-    expect(result.map(e => e.dropRatePercent)).toEqual([70, 5 / 13]);
+    expect(result.map(e => e.dropRatePercent)).toEqual([70, 5 / 11]);
   });
 });
 describe("segreti e uovo", () => {

@@ -19,13 +19,13 @@ import type { PokemonReward } from "./collection";
 export const CAPTURE_NOTICE_DURATION = 5000;
 
 /** Notifica "Poké-Capsule": capsula centrata con bordo di rarità, con sprite centrato sporgente sopra. */
-export function CaptureNotification({ reward, onClose }: { reward: PokemonReward; onClose: () => void }) {
+export function CaptureNotification({ reward, onClose, duration = CAPTURE_NOTICE_DURATION }: { reward: PokemonReward; onClose: () => void; duration?: number }) {
   useEffect(() => {
     // Le probabilità cambiano dopo ogni ottenimento: ricalcolo in background.
     scheduleChanceRefresh();
-    const timer = window.setTimeout(onClose, CAPTURE_NOTICE_DURATION);
+    const timer = window.setTimeout(onClose, duration);
     return () => window.clearTimeout(timer);
-  }, [onClose, reward]);
+  }, [onClose, reward, duration]);
 
   const storage = window.localStorage;
   const pokemon = reward.kind === "pokemon" ? readPokemonEntries(storage).find((e) => e.id === reward.id) ?? null : null;
@@ -77,6 +77,7 @@ export function CaptureNotification({ reward, onClose }: { reward: PokemonReward
                 {reward.lineCompleted ? <span className="text-emerald-300">Linea evolutiva completata ✔</span> : null}
               </span>
               <span className="mt-0.5 block truncate text-xs text-zinc-400">{ballsLine}</span>
+              {reward.sealBag ? <span className="block text-xs text-amber-300">Sacchetto ottenuto</span> : null}
             </>
           ) : (
             <span className="flex items-center justify-center gap-2 text-sm">

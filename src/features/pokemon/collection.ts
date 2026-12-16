@@ -1,6 +1,8 @@
 import { contributingBalls } from "./ballAffinity";
 import { isPokemonModuleFlagged } from "./pokemonInstaller";
 import {
+  ASH_CAP_ID,
+  CAP_PIKACHU_IDS,
   SEAL_BAG_ID,
   isCartridge,
   isSecretItem,
@@ -278,6 +280,7 @@ export function drawReward(state: CollectionState, input: CatalogInput & { rando
     const used = (ballContributions.get(entry.id) ?? []).map((ball) => ball.id).filter((id) => (next.balls[id] ?? 0) > 0);
     for (const id of used) decrement(next.balls, id);
     reward.ballsUsed = used;
+    if (CAP_PIKACHU_IDS.has(entry.id)) decrement(next.items, ASH_CAP_ID);
     if (duplicate) {
       // 50% al saldo, 50% alla barra evolutiva del Pokémon.
       const half = reward.xp / 2;
@@ -297,7 +300,7 @@ export function drawReward(state: CollectionState, input: CatalogInput & { rando
     next.pokemon[entry.id] = 1;
     for (const item of consumedOnCatch(entry, input.itemEvolutions ?? [])) {
       if (item === "egg") { delete next.pokemon["egg"]; delete next.items["egg"]; }
-      else decrement(next.items, item);
+      else if (item !== ASH_CAP_ID) decrement(next.items, item);
     }
     // Eredità: le barre che hanno dato il boost passano al nuovo Pokémon.
     const boost = boosts.get(entry.id);

@@ -128,6 +128,7 @@ export function obtainablePokemon(
   const canonical = canonicalForms(all);
   return all.filter((entry) => {
     if (!isSecret(entry) && pokemonGeneration(entry) !== generation) return false;
+    if (CAP_PIKACHU_IDS.has(entry.id) && (state.items[ASH_CAP_ID] ?? 0) < 1) return false;
     if ((state.pokemon[entry.id] ?? 0) > 0) return true;
     return lockReasons(entry, state, all, itemEvolutions, canonical).length === 0;
   });

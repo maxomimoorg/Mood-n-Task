@@ -14,6 +14,8 @@ import { Switch } from "@/components/ui/switch";
 import {
   installPokemonModule,
   isPokemonModuleInstalled,
+  isPokemonModuleOutdated,
+  PKMN_RELEASE,
   PKMN_APPROX_SIZE_LABEL,
   PKMN_MODULE_EVENT,
   uninstallPokemonModule,
@@ -23,6 +25,7 @@ import {
 export function PokemonSettings() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [active, setActive] = useState(false);
+  const [outdated, setOutdated] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<InstallProgress | null>(null);
   const [error, setError] = useState("");
@@ -30,7 +33,7 @@ export function PokemonSettings() {
   useEffect(() => {
     let current = true;
     void isPokemonModuleInstalled().then((installed) => {
-      if (current) setActive(installed);
+      if (current) { setActive(installed); setOutdated(isPokemonModuleOutdated()); }
     });
     return () => {
       current = false;
@@ -46,6 +49,7 @@ export function PokemonSettings() {
       if (next) await installPokemonModule(setProgress);
       else await uninstallPokemonModule();
       setActive(next);
+      setOutdated(isPokemonModuleOutdated());
       window.dispatchEvent(new Event(PKMN_MODULE_EVENT));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Operazione non riuscita. Riprova.");
@@ -115,6 +119,7 @@ export function PokemonSettings() {
         </div>
       ) : null}
 
+      {outdated ? <Button size="sm" variant="outline" className="mt-2" disabled={busy} onClick={() => void changeModule(true)}>Aggiorna modulo · {PKMN_RELEASE}</Button> : null}
       {active && !busy ? (
         <p className="pt-2 text-xs text-muted-foreground">
           Modulo attivo. Puoi aprire il Pokédex dalla pagina del giorno.

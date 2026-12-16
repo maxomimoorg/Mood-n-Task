@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { PKMN_CACHE_NAME, PKMN_MODULE_EVENT, isPokemonModuleFlagged } from "./pokemonInstaller";
+import { PKMN_CACHE_NAME, PKMN_MODULE_EVENT } from "./pokemonInstaller";
 
 /** Shared promises also deduplicate simultaneous first-frame extraction. */
 export const stillCache = new Map<string, Promise<string | null>>();
@@ -22,11 +22,14 @@ export function CachedAssetImage({
 }) {
   const host = useRef<HTMLSpanElement>(null);
   const [nearViewport, setNearViewport] = useState(false);
+  const [assetRevision, setAssetRevision] = useState(0);
   const [resolved, setResolved] = useState<string | null>(null);
 
   useEffect(() => {
     const clear = () => {
-      if (!isPokemonModuleFlagged()) stillCache.clear();
+      stillCache.clear();
+      setResolved(null);
+      setAssetRevision((revision) => revision + 1);
     };
     window.addEventListener(PKMN_MODULE_EVENT, clear);
     return () => window.removeEventListener(PKMN_MODULE_EVENT, clear);
@@ -117,7 +120,7 @@ export function CachedAssetImage({
       current = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [nearViewport, src, still]);
+  }, [nearViewport, src, still, assetRevision]);
 
   return (
     <span ref={host} className={`inline-flex items-center justify-center ${className}`}>

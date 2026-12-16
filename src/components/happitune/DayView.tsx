@@ -80,7 +80,11 @@ import {
 export function DayView({ day, editing = false }: { day: string; editing?: boolean }) {
   const { readOnly } = useSession();
   const [rewards, setRewards] = useState<PokemonReward[]>([]);
-  const dismissReward = useCallback(() => setRewards((queue) => queue.slice(1)), []);
+  const [noticeIndex, setNoticeIndex] = useState(0);
+  const dismissReward = useCallback(() => {
+    setRewards((queue) => queue.slice(1));
+    setNoticeIndex((index) => index + 1);
+  }, []);
   const [diagOpen, setDiagOpen] = useState(false);
   const tapCounter = useRef(createTapCounter());
   const navigate = useNavigate();
@@ -291,7 +295,7 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
     >
       {rewards[0] ? (
         <Suspense fallback={null}>
-          <CaptureNotification key={rewards[0].id} reward={rewards[0]} onClose={dismissReward} />
+          <CaptureNotification key={noticeIndex} reward={rewards[0]} onClose={dismissReward} />
         </Suspense>
       ) : null}
       <header className="flex items-start justify-between gap-3">

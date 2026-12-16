@@ -1,3 +1,4 @@
+import { PKMN_MODULE_EVENT } from "./pokemonInstaller";
 import { PokemonFilterMenu } from "./PokemonFilterMenu";
 import {
   EMPTY_FILTERS,
@@ -5,6 +6,7 @@ import {
   filterInventory,
   type PokemonFilters,
 } from "./filters";
+import { CaptureNotification } from "./CaptureNotification";
 import { PixelHeart } from "./PixelHeart";
 import {
   Accordion,
@@ -12,7 +14,7 @@ import {
   AccordionTrigger,
   AccordionContent,
 } from "@/components/ui/accordion";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, BarChart3, ShoppingCart, Search } from "lucide-react";
 import {
   Dialog,
@@ -52,6 +54,10 @@ import {
 import { isShopEntry, purchaseCollectible, shopQuote } from "./shop";
 import { Switch } from "@/components/ui/switch";
 import {
+  isSecret,
+  SEAL_BAG_ID,
+  visibleItems,
+  uiIconUrl,
   ballImageUrl,
   isCartridge,
   itemImageUrl,
@@ -75,6 +81,11 @@ import {
 import { rarityStyle, typeStyle } from "./labels";
 import { buildEvolutionLine, type EvolutionStage } from "./evolution";
 import {
+  isBallActive,
+  toggleBall,
+  openSealBag,
+  sellSealBag,
+  type PokemonReward,
   toggleFavorite,
   emptyCollection,
   PKMN_COLLECTION_EVENT,
@@ -99,6 +110,13 @@ export function PokemonCollection() {
   const [collection, setCollection] = useState<CollectionState>(emptyCollection);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [bagRewards, setBagRewards] = useState<PokemonReward[]>([]);
+  const [bagNoticeIndex, setBagNoticeIndex] = useState(0);
+  const dismissBagReward = useCallback(() => {
+    setBagRewards((queue) => queue.slice(1));
+    setBagNoticeIndex((index) => index + 1);
+  }, []);
+  const openingBag = useRef(false);
   const [chances, setChances] = useState<Map<string, number>>(() => new Map());
   useEffect(() => {
     const sync = () => setChances(cachedRewardChances());
@@ -139,8 +157,13 @@ export function PokemonCollection() {
       setCollection(readCollection(storage));
     };
     refresh();
+    const moduleRefresh = () => { refresh(); scheduleChanceRefresh(); };
     window.addEventListener(PKMN_COLLECTION_EVENT, refresh);
-    return () => window.removeEventListener(PKMN_COLLECTION_EVENT, refresh);
+    window.addEventListener(PKMN_MODULE_EVENT, moduleRefresh);
+    return () => {
+      window.removeEventListener(PKMN_COLLECTION_EVENT, refresh);
+      window.removeEventListener(PKMN_MODULE_EVENT, moduleRefresh);
+    };
   }, []);
 
   // Primo avvio: collezione vuota → benvenuto del Professore.
@@ -170,7 +193,7 @@ export function PokemonCollection() {
       : inventoryTab === "cartridges"
         ? items.filter(isCartridge)
         : filterInventory(
-            items.filter((entry) => !isCartridge(entry)),
+            visibleItems(items.filter((entry) => !isCartridge(entry)), collection.items),
             filters.rarity,
             query,
           );
@@ -462,6 +485,8 @@ export function PokemonCollection() {
                   }
                   owned={owned}
                   dimClass="opacity-45"
+                  still={inventoryTab === "balls" && !isBallActive(collection, entry.id)}
+                  disabledBall={inventoryTab === "balls" && Boolean(collection.disabledBalls[entry.id])}
                   onOpen={(trigger) =>
                     openDetail(trigger, {
                       id: entry.id,
@@ -548,6 +573,33 @@ export function PokemonCollection() {
                 }
               : null
           }
+          ballActive={detail.inventory?.kind === "ball" ? isBallActive(collection, detail.id) : undefined}
+          onToggleBall={detail.inventory?.kind === "ball" ? () => {
+            update((state) => toggleBall(state, detail.id));
+            scheduleChanceRefresh();
+          } : undefined}
+          bagPanel={detail.id === SEAL_BAG_ID ? {
+            count: collection.items[SEAL_BAG_ID] ?? 0,
+            busy: bagRewards.length > 0,
+            onOpen: () => {
+              if (openingBag.current || bagRewards.length > 0) return;
+              openingBag.current = true;
+              try {
+                const storage = window.localStorage;
+                const result = openSealBag(readCollection(storage), { pokemon, balls, items, itemEvolutions });
+                if (result.rewards.length === 0) return;
+                writeCollection(storage, result.state);
+                setBagRewards((queue) => [...queue, ...result.rewards]);
+                if ((result.state.items[SEAL_BAG_ID] ?? 0) === 0) closeDetail();
+                scheduleChanceRefresh();
+              } finally { openingBag.current = false; }
+            },
+            onSell: () => {
+              const next = sellSealBag(readCollection(window.localStorage));
+              writeCollection(window.localStorage, next);
+              if ((next.items[SEAL_BAG_ID] ?? 0) === 0) closeDetail();
+            },
+          } : null}
           favorite={Boolean(collection.favorites[detail.id])}
           onToggleFavorite={() => update((state) => toggleFavorite(state, detail.id))}
           evolutionLine={evolutionLine}
@@ -570,6 +622,7 @@ export function PokemonCollection() {
         />
       ) : null}
 
+      {bagRewards[0] ? <CaptureNotification key={bagNoticeIndex} reward={bagRewards[0]} duration={1200} onClose={dismissBagReward} /> : null}
       <StarterOnboarding
         open={onboardingOpen}
         pokemon={pokemon}
@@ -754,6 +807,8 @@ function SpriteCell({
   owned,
   dimClass,
   locked = false,
+  still = false,
+  disabledBall = false,
   onOpen,
 }: {
   src: string;
@@ -761,6 +816,8 @@ function SpriteCell({
   owned: boolean;
   dimClass: string;
   locked?: boolean;
+  still?: boolean;
+  disabledBall?: boolean;
   onOpen: (trigger: HTMLButtonElement) => void;
 }) {
   return (
@@ -777,9 +834,10 @@ function SpriteCell({
       <CachedAssetImage
         src={src}
         alt={label}
-        still={locked}
+        still={locked || still}
         className={`h-full w-full ${owned ? "" : locked ? "pkmn-locked-sprite" : dimClass}`}
       />
+      {disabledBall ? <CachedAssetImage src={uiIconUrl("x")} alt="Sfera disattivata" still className="pointer-events-none absolute inset-0 h-full w-full" /> : null}
     </Button>
   );
 }
@@ -854,9 +912,15 @@ function SpriteLightbox({
   ownedPokemon,
   xpPanel,
   shopPanel,
+  ballActive,
+  onToggleBall,
+  bagPanel,
   onSelectPokemon,
   onClose,
 }: {
+  ballActive?: boolean | undefined;
+  onToggleBall?: (() => void) | undefined;
+  bagPanel: { count: number; busy: boolean; onOpen: () => void; onSell: () => void } | null;
   favorite: boolean;
   onToggleFavorite: () => void;
   detail: SpriteDetail;
@@ -878,7 +942,7 @@ function SpriteLightbox({
     panel.current?.focus();
   }, []);
   const evolutionStages = evolutionLine.filter((stage) => !stage.pokemon.kinship.isAlternativeForm);
-  const formStages = evolutionLine.filter((stage) => stage.pokemon.kinship.isAlternativeForm);
+  const formStages = evolutionLine.filter((stage) => stage.pokemon.kinship.isAlternativeForm && (!isSecret(stage.pokemon) || (ownedPokemon[stage.pokemon.id] ?? 0) > 0));
   const selectedForm = Boolean(detail.pokemon?.kinship.isAlternativeForm);
   return (
     <div
@@ -902,13 +966,20 @@ function SpriteLightbox({
       className="fixed inset-0 z-50 flex cursor-pointer overflow-y-auto bg-background/90 p-6 outline-none backdrop-blur-sm animate-in fade-in-0"
     >
       <div className="m-auto flex w-full flex-col items-center gap-2">
-        <div className="aspect-square w-full max-w-[min(42vw,180px)] shrink-0">
+        <div className="relative aspect-square w-full max-w-[min(42vw,180px)] shrink-0">
           <CachedAssetImage
             src={detail.src}
+            still={ballActive === false}
             alt={detail.title}
             className={`h-full w-full ${detail.owned ? "" : "pkmn-locked-sprite"}`}
           />
+          {ballActive === false && detail.owned ? <CachedAssetImage src={uiIconUrl("x")} alt="Sfera disattivata" still className="pointer-events-none absolute inset-0 h-full w-full" /> : null}
         </div>
+        {onToggleBall && detail.owned ? <Button size="sm" variant="outline" aria-pressed={ballActive} onClick={(event) => { event.stopPropagation(); onToggleBall(); }}>{ballActive ? "Disattiva sfera" : "Attiva sfera"}</Button> : null}
+        {bagPanel ? <div className="flex gap-2" onClick={(event) => event.stopPropagation()}>
+          <Button size="sm" disabled={bagPanel.count < 1 || bagPanel.busy} onClick={bagPanel.onOpen}>Apri</Button>
+          <Button size="sm" variant="outline" disabled={bagPanel.count < 1 || bagPanel.busy} onClick={bagPanel.onSell}>Vendi · 100 XP</Button>
+        </div> : null}
         <div className="flex items-center gap-3">
           <h3 className="text-center text-xl font-semibold text-foreground">{detail.title}</h3>
           {detail.owned ? (

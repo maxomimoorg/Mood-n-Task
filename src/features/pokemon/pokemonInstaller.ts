@@ -103,7 +103,7 @@ export async function installPokemonModule(
   const manifest = JSON.parse(
     new TextDecoder().decode(await fetchBytes("manifest.json")),
   ) as PokemonManifest;
-  if (!manifest?.data?.pokemon || !manifest?.assets) throw new Error("Manifest non valido");
+  if (!manifest?.data?.pokemon || !manifest?.data?.items || !manifest?.assets || manifest.release !== PKMN_RELEASE) throw new Error("Manifest non valido o versione inattesa");
 
   onProgress?.({ stage: "data", percent: 15, message: "Download cataloghi Pokémon e strumenti…" });
   const [pkmnBuf, itemsBuf] = await Promise.all([
@@ -129,8 +129,10 @@ export async function installPokemonModule(
   const { unzipSync } = await import("fflate");
   const unzipped = unzipSync(zip);
   const entries = Object.entries(unzipped).filter(([path]) => !path.endsWith("/"));
-  await caches.delete(PKMN_CACHE_NAME);
-  const cache = await caches.open(PKMN_CACHE_NAME);
+  const stagingName = `${PKMN_CACHE_NAME}-staging`;
+  await caches.delete(stagingName);
+  const cache = await caches.open(stagingName);
+  try {
   let done = 0;
   const BATCH = 100;
   for (let i = 0; i < entries.length; i += BATCH) {
@@ -155,10 +157,42 @@ export async function installPokemonModule(
     });
   }
 
-  localStorage.setItem(PKMN_DATA_KEY, new TextDecoder().decode(pkmnBuf));
-  localStorage.setItem(PKMN_ITEMS_KEY, new TextDecoder().decode(itemsBuf));
-  localStorage.setItem(PKMN_VERSION_KEY, manifest.release);
+  // Commit only after all staged assets are available. Keep a disk backup for rollback.
+  const backupName = `${PKMN_CACHE_NAME}-backup`;
+  await caches.delete(backupName);
+  const live = await caches.open(PKMN_CACHE_NAME);
+  const backup = await caches.open(backupName);
+  const oldKeys = await live.keys();
+  for (const key of oldKeys) {
+    const response = await live.match(key);
+    if (response) await backup.put(key, response);
+  }
+  const dataKeys = [PKMN_DATA_KEY, PKMN_ITEMS_KEY, PKMN_VERSION_KEY];
+  const oldData = dataKeys.map((key) => localStorage.getItem(key));
+  try {
+    for (const key of await cache.keys()) {
+      const response = await cache.match(key);
+      if (response) await live.put(key, response);
+    }
+    localStorage.setItem(PKMN_DATA_KEY, new TextDecoder().decode(pkmnBuf));
+    localStorage.setItem(PKMN_ITEMS_KEY, new TextDecoder().decode(itemsBuf));
+    localStorage.setItem(PKMN_VERSION_KEY, manifest.release);
+  } catch (error) {
+    await caches.delete(PKMN_CACHE_NAME);
+    const restored = await caches.open(PKMN_CACHE_NAME);
+    for (const key of await backup.keys()) {
+      const response = await backup.match(key);
+      if (response) await restored.put(key, response);
+    }
+    dataKeys.forEach((key, index) => {
+      const value = oldData[index];
+      if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value);
+    });
+    throw error;
+  } finally { await caches.delete(backupName); }
+  window.dispatchEvent(new Event(PKMN_MODULE_EVENT));
   onProgress?.({ stage: "ready", percent: 100, message: "Modulo installato" });
+  } finally { await caches.delete(stagingName); }
 }
 
 export async function uninstallPokemonModule(): Promise<void> {

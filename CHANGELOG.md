@@ -2,6 +2,12 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
+## 2026-12-17 — Stati della bacheca medaglie e backup unico con collezione
+- **Bacheca medaglie**: i membri delle squadre mostrano tre stati come nel Pokédex: posseduto a colori pieni, ottenibile ma mancante semitrasparente, bloccato in silhouette scura con primo fotogramma.
+- **Portamedaglie**: usandolo, le squadre già complete ricevono subito medaglia, Sacchetto e notifica; l'apertura della bacheca resta come controllo di sicurezza senza doppi premi.
+- **Backup CSV unico**: l'esportazione include la collezione Pokémon in una sezione finale `--- Pokemon Collection ---`; l'anteprima di import mostra Pokémon, sfere e medaglie del file.
+- **Ripristino**: "Sovrascrivi" sostituisce la collezione, "Aggiungi" tiene il massimo posseduto e XP più alti e unisce preferiti, bacheche e medaglie; i vecchi backup senza sezione Pokémon non toccano la collezione.
+
 ## 2026-12-17 — Bacheche medaglie regionali, premi Sacchetto e filtro preferiti
 - **Bacheche regionali**: 68 medaglie distribuite su 8 generazioni (Kanto, Johto, Hoenn, Sinnoh, Unima, Kalos, Galar, Paldea) con squadre canoniche da 6 Pokémon rigorosamente nativi della rispettiva generazione.
 - **Sblocco con Portamedaglie**: consumo di 1 Portamedaglie per attivare la bacheca della regione corrispondente alla cartuccia attiva. Icona bistabile nell'intestazione della Collezione con stato acceso/spento.

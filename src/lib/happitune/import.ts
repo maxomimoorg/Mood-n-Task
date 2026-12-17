@@ -9,7 +9,20 @@
 import type { CsvParseResult } from "./csv";
 import { emptyDb, newId, type Activity, type LocalDb } from "./store";
 
+import { mergeCollectionStates, type CollectionState } from "@/features/pokemon/collection";
+
 export type ImportMode = "replace" | "merge";
+
+/** Collezione Pokémon dopo l'import; `null` = backup senza sezione Pokémon, non toccare nulla. */
+export function applyCollectionImport(
+  current: CollectionState,
+  parsed: CsvParseResult,
+  mode: ImportMode,
+): CollectionState | null {
+  const imported = parsed.pokemonCollection;
+  if (!imported) return null;
+  return mode === "replace" ? imported : mergeCollectionStates(current, imported);
+}
 
 export function applyCsvImport(
   current: LocalDb,

@@ -57,3 +57,9 @@
 - [x] Bacheca minimale, lightbox e notifiche accodate.
 - [x] Test, anteprima mobile/desktop, documentazione e commit.
 
+## Pokémon — stati bacheca e backup unico
+- [x] Allineare a beta 5a27082.
+- [x] Tre stati visivi dei membri in bacheca.
+- [x] Medaglie retroattive subito all'uso del Portamedaglie.
+- [x] Collezione nel backup CSV: esportazione, anteprima, Sovrascrivi/Aggiungi.
+- [x] Test, verifica nell'app, CHANGELOG e commit.

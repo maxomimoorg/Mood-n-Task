@@ -86,7 +86,7 @@ import {
   awardCompletedBadges,
   badgeRegionForState,
   canUnlockBadgeRegion,
-  unlockBadgeRegion,
+  unlockBadgeRegionAndAward,
   isBallActive,
   toggleBall,
   openSealBag,
@@ -600,9 +600,10 @@ export function PokemonCollection({ badgesOpen = false, onCloseBadges = () => {}
             enabled: canUnlockBadgeRegion(collection),
             onUse: () => {
               const state = readCollection(window.localStorage);
-              const next = unlockBadgeRegion(state);
+              const { state: next, rewards } = unlockBadgeRegionAndAward(state);
               if (next === state) return;
               writeCollection(window.localStorage, next);
+              if (rewards.length) setBagRewards((queue) => [...queue, ...rewards]);
               toast(`Bacheca ${regionForCartridge(next.activeCartridge)?.nameIt ?? ""} sbloccata`);
               closeDetail();
             },

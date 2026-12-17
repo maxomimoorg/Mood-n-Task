@@ -3,7 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import type { PokemonEntry } from "./catalog";
 import { pokemonImageUrl } from "./catalog";
 import { REGIONS } from "./catalogInfo";
-import { badgeImageUrl, badgesForRegion } from "./badges";
+import { BADGE_MEMBER_CLASS, badgeImageUrl, badgeMemberState, badgesForRegion } from "./badges";
 import { CachedAssetImage } from "./CachedAssetImage";
 
 export function BadgesBoard({ regionId, unlocked, unlockedBadges, pokemonById, owned, locked, onSelect, onClose }: {
@@ -33,10 +33,9 @@ export function BadgesBoard({ regionId, unlocked, unlockedBadges, pokemonById, o
             {badge.team.map((id) => {
               const entry = pokemonById.get(id);
               if (!entry) return <span key={id} className="aspect-square" aria-label={`Pokémon non disponibile: ${id}`} />;
-              const isOwned = (owned[id] ?? 0) > 0;
-              const isLocked = !isOwned && (!unlocked || locked(entry));
-              return <button key={id} type="button" aria-label={`Dettagli medaglia: ${entry.displayName}`} data-state={isOwned ? "owned" : isLocked ? "locked" : "missing"} className="aspect-square min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-ring" onClick={(event) => onSelect(event.currentTarget, entry)}>
-                <CachedAssetImage src={pokemonImageUrl(entry)} alt={entry.displayName} still={isLocked} className={`h-full w-full ${isLocked ? "brightness-[0.09] grayscale" : ""}`} />
+              const state = badgeMemberState((owned[id] ?? 0) > 0, unlocked, locked(entry));
+              return <button key={id} type="button" aria-label={`Dettagli medaglia: ${entry.displayName}`} data-state={state} className="aspect-square min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-ring" onClick={(event) => onSelect(event.currentTarget, entry)}>
+                <CachedAssetImage src={pokemonImageUrl(entry)} alt={entry.displayName} still={state === "locked"} className={`h-full w-full ${BADGE_MEMBER_CLASS[state]}`} />
               </button>;
             })}
           </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BADGES, badgeImageUrl, badgesForRegion, invalidBadgeTeams, MEDAL_BOX_ID } from "@/features/pokemon/badges";
-import { awardCompletedBadges, canUnlockBadgeRegion, drawReward, emptyCollection, grantActivityReward, parseCollection, rewardNotifications, unlockBadgeRegion } from "@/features/pokemon/collection";
+import { BADGES, BADGE_MEMBER_CLASS, badgeImageUrl, badgeMemberState, badgesForRegion, invalidBadgeTeams, MEDAL_BOX_ID } from "@/features/pokemon/badges";
+import { awardCompletedBadges, canUnlockBadgeRegion, drawReward, emptyCollection, grantActivityReward, parseCollection, rewardNotifications, unlockBadgeRegion, unlockBadgeRegionAndAward } from "@/features/pokemon/collection";
 import { SEAL_BAG_ID, type PokemonEntry } from "@/features/pokemon/catalog";
 import { filteredPokemon } from "@/features/pokemon/grid";
 import { filterInventory } from "@/features/pokemon/filters";
@@ -81,6 +81,29 @@ describe("bacheche regionali", () => {
     const duplicate = drawReward(result.state, input);
     expect(duplicate.reward?.badgeRewards).toBeUndefined();
     expect(duplicate.state.items[SEAL_BAG_ID]).toBe(1);
+  });
+  it("tre stati dei membri: posseduto pieno, ottenibile semitrasparente, bloccato in silhouette", () => {
+    expect(badgeMemberState(true, true, false)).toBe("owned");
+    expect(badgeMemberState(true, false, true)).toBe("owned");
+    expect(badgeMemberState(false, true, false)).toBe("missing");
+    expect(badgeMemberState(false, true, true)).toBe("locked");
+    expect(badgeMemberState(false, false, false)).toBe("locked");
+    expect(BADGE_MEMBER_CLASS).toEqual({ owned: "", missing: "pkmn-obtainable", locked: "pkmn-locked-sprite" });
+  });
+  it("usare il Portamedaglie assegna subito le medaglie già complete, una volta sola", () => {
+    const state = { ...kanto(), pokemon: ownedTeam, xp: 5 };
+    const result = unlockBadgeRegionAndAward(state);
+    expect(result.state.items[MEDAL_BOX_ID]).toBe(1);
+    expect(result.state.unlockedBadgeRegions).toEqual({ kanto: true });
+    expect(result.state.unlockedBadges).toEqual({ "kanto-boulder": true });
+    expect(result.state.items[SEAL_BAG_ID]).toBe(1);
+    expect(result.state.xp).toBe(5);
+    expect(result.rewards).toMatchObject([{ id: SEAL_BAG_ID, badgeId: "kanto-boulder" }]);
+    expect(unlockBadgeRegionAndAward(result.state)).toEqual({ state: result.state, rewards: [] });
+    expect(awardCompletedBadges(result.state, "kanto").rewards).toEqual([]);
+    const none = unlockBadgeRegionAndAward(kanto());
+    expect(none.rewards).toEqual([]);
+    expect(none.state.unlockedBadgeRegions).toEqual({ kanto: true });
   });
   it("migra lo stato precedente con mappe vuote mantenendo tutti i progressi", () => {
     const restored = parseCollection(JSON.stringify({ pokemon: { geodude: 1 }, items: { [MEDAL_BOX_ID]: 3 }, favorites: { geodude: true }, xp: 25 }));

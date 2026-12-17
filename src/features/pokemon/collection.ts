@@ -209,6 +209,44 @@ export function awardCompletedBadges(state: CollectionState, regionId: string | 
   };
 }
 
+/** Using the Portamedaglie unlocks the board and awards already completed teams in one transition. */
+export function unlockBadgeRegionAndAward(state: CollectionState): { state: CollectionState; rewards: PokemonReward[] } {
+  const unlocked = unlockBadgeRegion(state);
+  if (unlocked === state) return { state, rewards: [] };
+  return awardCompletedBadges(unlocked, badgeRegionForState(unlocked));
+}
+
+function maxCounts(a: Record<string, number>, b: Record<string, number>): Record<string, number> {
+  const result = { ...a };
+  for (const [id, count] of Object.entries(b)) result[id] = Math.max(result[id] ?? 0, count);
+  return result;
+}
+
+export function collectionIsEmpty(state: CollectionState): boolean {
+  return state.xp === 0 && state.activeCartridge === null &&
+    [state.claims, state.favorites, state.pokemon, state.balls, state.items, state.evoXp, state.disabledBalls, state.unlockedBadges, state.unlockedBadgeRegions]
+      .every((map) => Object.keys(map).length === 0);
+}
+
+/** Backup merge: never lowers a count or XP, so importing the same file twice changes nothing. */
+export function mergeCollectionStates(local: CollectionState, imported: CollectionState): CollectionState {
+  const favorites = { ...local.favorites };
+  for (const [id, on] of Object.entries(imported.favorites)) if (on) favorites[id] = true;
+  return {
+    claims: { ...local.claims, ...imported.claims },
+    favorites,
+    pokemon: maxCounts(local.pokemon, imported.pokemon),
+    balls: maxCounts(local.balls, imported.balls),
+    items: maxCounts(local.items, imported.items),
+    activeCartridge: local.activeCartridge ?? imported.activeCartridge,
+    xp: Math.max(local.xp, imported.xp),
+    evoXp: maxCounts(local.evoXp, imported.evoXp),
+    disabledBalls: { ...local.disabledBalls, ...imported.disabledBalls },
+    unlockedBadges: { ...local.unlockedBadges, ...imported.unlockedBadges },
+    unlockedBadgeRegions: { ...local.unlockedBadgeRegions, ...imported.unlockedBadgeRegions },
+  };
+}
+
 function finishReward(state: CollectionState, reward: PokemonReward): GrantResult {
   const result = awardCompletedBadges(state, badgeRegionForState(state));
   return { state: result.state, reward: result.rewards.length ? { ...reward, badgeRewards: result.rewards } : reward };

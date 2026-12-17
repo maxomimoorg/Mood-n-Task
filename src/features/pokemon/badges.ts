@@ -86,6 +86,17 @@ export function badgesForRegion(regionId: string): readonly BadgeDefinition[] {
 export function badgeCompleted(badge: BadgeDefinition, owned: Record<string, number>): boolean {
   return badge.team.every((id) => (owned[id] ?? 0) > 0);
 }
+export type BadgeMemberState = "owned" | "missing" | "locked";
+/** Three board states shared with the Pokédex grid: owned, obtainable but missing, locked. */
+export function badgeMemberState(isOwned: boolean, boardUnlocked: boolean, isLocked: boolean): BadgeMemberState {
+  if (isOwned) return "owned";
+  return !boardUnlocked || isLocked ? "locked" : "missing";
+}
+export const BADGE_MEMBER_CLASS: Record<BadgeMemberState, string> = {
+  owned: "",
+  missing: "pkmn-obtainable",
+  locked: "pkmn-locked-sprite",
+};
 export function badgeImageUrl(badge: BadgeDefinition): string {
   return `/pkmn-assets/badge-icons/${badge.id}.png`;
 }

@@ -11,6 +11,8 @@ import {
   type CsvParseResult,
   type CsvPreview,
 } from "@/lib/happitune/csv";
+import { applyCollectionImport } from "@/lib/happitune/import";
+import { readCollection, writeCollection } from "@/features/pokemon/collection";
 import { ACTIVITY_COLORS } from "@/lib/happitune/colors";
 import { MAX_MOOD_ENTRIES_PER_DAY } from "@/lib/happitune/mood";
 import { ShareSection } from "./ShareSection";
@@ -69,6 +71,8 @@ export function SettingsDialog({
       allData.dayActivities,
       allData.moodEntries,
       allData.dayNotes,
+      undefined,
+      readCollection(window.localStorage),
     );
     downloadCsv(csv, backupFileName());
   }
@@ -91,15 +95,20 @@ export function SettingsDialog({
   }
 
   async function confirmImport() {
-    if (!parsed || parsed.rows.length === 0) return;
+    if (!parsed || (parsed.rows.length === 0 && !parsed.pokemonCollection)) return;
     setImporting(true);
     try {
       const total = parsed.rows.length;
       setProgress({ done: 0, total });
-      await importCsv(parsed, importMode, {
-        palette: ACTIVITY_COLORS,
-        maxMoodsPerDay: MAX_MOOD_ENTRIES_PER_DAY,
-      });
+      // Un file con la sola collezione non deve azzerare giorni e attività.
+      if (total > 0) {
+        await importCsv(parsed, importMode, {
+          palette: ACTIVITY_COLORS,
+          maxMoodsPerDay: MAX_MOOD_ENTRIES_PER_DAY,
+        });
+      }
+      const collection = applyCollectionImport(readCollection(window.localStorage), parsed, importMode);
+      if (collection) writeCollection(window.localStorage, collection);
       setProgress({ done: total, total });
 
       await queryClient.invalidateQueries();
@@ -165,6 +174,12 @@ export function SettingsDialog({
                       <li>{preview.activities} attività</li>
                       <li>{preview.moodEntries} misurazioni umore</li>
                       <li>{preview.newActivities} nuove attività</li>
+                      {preview.pokemonCaptured !== undefined ? (
+                        <li data-testid="import-pokemon-summary">
+                          Include collezione Pokémon: {preview.pokemonCaptured} Pokémon,{" "}
+                          {preview.ballsCount ?? 0} sfere, {preview.badgesCount ?? 0} medaglie
+                        </li>
+                      ) : null}
                       {preview.errors.length > 0 ? (
                         <li className="text-destructive">{preview.errors.length} avvisi</li>
                       ) : null}

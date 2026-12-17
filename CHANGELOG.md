@@ -2,6 +2,13 @@
 
 Le voci più recenti sono in alto. Ogni modifica importante all'app va aggiunta qui.
 
+## 2026-12-17 — Bacheche medaglie regionali, premi Sacchetto e filtro preferiti
+- **Bacheche regionali**: 68 medaglie distribuite su 8 generazioni (Kanto, Johto, Hoenn, Sinnoh, Unima, Kalos, Galar, Paldea) con squadre canoniche da 6 Pokémon rigorosamente nativi della rispettiva generazione.
+- **Sblocco con Portamedaglie**: consumo di 1 Portamedaglie per attivare la bacheca della regione corrispondente alla cartuccia attiva. Icona bistabile nell'intestazione della Collezione con stato acceso/spento.
+- **Premi medaglia idempotenti**: completando i 6 Pokémon di una squadra si riceve 1 Sacchetto. Il premio viene assegnato retroattivamente all'apertura o contestualmente alla cattura del sesto Pokémon da attività, senza duplicazioni.
+- **Bacheca a 7 colonne**: layout compatto con icona medaglia e 6 sprite; tap per aprire la scheda di dettaglio.
+- **Filtro preferiti globale**: icona cuore pixel-art nell'header dei filtri, operante in AND e applicabile a tutte e quattro le schede (Pokémon, Sfere, Oggetti, Cartucce).
+
 ## 2026-12-12 — Fattore K, nuova notifica, Pikachu segreti ed evoluzioni con pietra
 - Estrazione: peso singolo = quota tier / (N + K), con K common 0, uncommon 20, rare 12, ultra-rare 5, legendary 3, mythical 2; pool unico condiviso fra tutte le tipologie.
 - Notifica di ottenimento: 5 s, centrata, bordo del colore di rarità, sprite grande centrato sopra su disco scuro sfocato senza bordo; righe Pokémon: nome + XP / tipi, gen, stadio, linea completata / sfere consumate.

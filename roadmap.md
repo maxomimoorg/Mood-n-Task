@@ -43,16 +43,17 @@
 
 
 ## Pokémon — sfere attivabili, Cappello di Ash, Sacchetto e installazione
-- [ ] Allineare a beta c9603c8 e passare alla release pkmn v1.1.1.
-- [ ] Sfere animate solo se attive, disattivabili con X rossa.
-- [ ] Pikachu col berretto sbloccati dal Cappello di Ash.
-- [ ] Sacchetto segreto: ottenimento, Apri (10 estrazioni solo sfere/oggetti senza cartuccia) e Vendi (100 XP).
-- [ ] Avviso di installazione alla prima apertura.
-- [ ] Test, verifica nell'app, CHANGELOG e commit.
+- [x] Allineare a beta c9603c8 e passare alla release pkmn v1.1.1.
+- [x] Sfere animate solo se attive, disattivabili con X rossa.
+- [x] Pikachu col berretto sbloccati dal Cappello di Ash.
+- [x] Sacchetto segreto: ottenimento, Apri (10 estrazioni solo sfere/oggetti senza cartuccia) e Vendi (100 XP).
+- [x] Avviso di installazione alla prima apertura.
+- [x] Test, verifica nell'app, CHANGELOG e commit.
 
 ## Pokémon — preferiti e medaglie
 - [x] Allineare beta fca6126c preservando changelog e roadmap GitHub.
-- [ ] Filtro preferiti combinato nelle quattro schede.
-- [ ] 68 squadre regionali, sblocco bacheche e premi idempotenti.
-- [ ] Bacheca minimale, lightbox e notifiche accodate.
-- [ ] Test, anteprima mobile/desktop, documentazione e commit.
+- [x] Filtro preferiti combinato nelle quattro schede.
+- [x] 68 squadre regionali, sblocco bacheche e premi idempotenti.
+- [x] Bacheca minimale, lightbox e notifiche accodate.
+- [x] Test, anteprima mobile/desktop, documentazione e commit.
+

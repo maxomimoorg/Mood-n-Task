@@ -1,4 +1,5 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { InstallPrompt } from "@/components/happitune/InstallPrompt";
 import { SessionProvider } from "@/lib/happitune/session";
 import { initDb } from "@/lib/happitune/store";
 import { useShareAutoSync } from "@/hooks/use-share-auto-sync";
@@ -20,6 +21,7 @@ function LocalSession() {
     <SessionProvider value={{ readOnly: status !== "ready" }}>
       <StorageBanner status={status} />
       <Outlet />
+      <InstallPrompt />
     </SessionProvider>
   );
 }

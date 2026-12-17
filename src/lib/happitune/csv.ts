@@ -1,7 +1,10 @@
 import { dayKey, legacyLevelToPercent, moodAverage, moodEmoji } from "./mood";
 import type { Activity } from "./data";
 
+import { collectionIsEmpty, parseCollection, type CollectionState } from "@/features/pokemon/collection";
+
 export const CSV_METADATA_MARKER = "--- Metadata ---";
+export const CSV_PKMN_MARKER = "--- Pokemon Collection ---";
 
 export type CsvRow = {
   day: string;
@@ -29,6 +32,8 @@ export type CsvParseResult = {
   rows: CsvRow[];
   metadata: CsvMetadata;
   errors: string[];
+  /** Presente solo se il backup contiene la sezione della collezione Pokémon. */
+  pokemonCollection?: CollectionState;
 };
 
 export type CsvPreview = {
@@ -37,6 +42,9 @@ export type CsvPreview = {
   moodEntries: number;
   newActivities: number;
   errors: string[];
+  pokemonCaptured?: number;
+  ballsCount?: number;
+  badgesCount?: number;
 };
 
 function escapeCsv(value: string): string {
@@ -178,7 +186,22 @@ export function buildCsv(
 
 export function parseCsv(text: string): CsvParseResult {
   const result: CsvParseResult = { rows: [], metadata: { activities: [] }, errors: [] };
-  const lines = parseCsvRecords(text).filter((cells) => cells.some((c) => c.trim() !== ""));
+  const allLines = parseCsvRecords(text).filter((cells) => cells.some((c) => c.trim() !== ""));
+  // La sezione Pokémon sta sempre in coda: va tolta prima di leggere giorni e metadati.
+  const pkmnIndex = allLines.findIndex((cells) => (cells[0] ?? "").trim() === CSV_PKMN_MARKER);
+  const lines = pkmnIndex >= 0 ? allLines.slice(0, pkmnIndex) : allLines;
+  if (pkmnIndex >= 0) {
+    const payload = allLines.slice(pkmnIndex + 1).find((cells) => (cells[0] ?? "").trim().startsWith("{"))?.[0];
+    let valid = false;
+    try {
+      const value: unknown = payload ? JSON.parse(payload) : null;
+      valid = Boolean(value) && typeof value === "object" && !Array.isArray(value);
+    } catch {
+      valid = false;
+    }
+    if (valid) result.pokemonCollection = parseCollection(payload ?? null);
+    else result.errors.push("Collezione Pokémon non leggibile: verrà ignorata.");
+  }
   if (lines.length === 0) {
     result.errors.push("Il file CSV è vuoto.");
     return result;
@@ -342,12 +365,20 @@ export function previewImport(
   const allNames = new Set([...metadataNames, ...dataNames]);
   const newActivities = [...allNames].filter((name) => !existingNames.has(name)).length;
 
+  const collection = parsed.pokemonCollection;
   return {
     days: parsed.rows.length,
     activities: allNames.size,
     moodEntries: parsed.rows.reduce((sum, row) => sum + row.moodValues.length, 0),
     newActivities,
     errors: parsed.errors,
+    ...(collection
+      ? {
+          pokemonCaptured: Object.keys(collection.pokemon).length,
+          ballsCount: Object.values(collection.balls).reduce((sum, n) => sum + n, 0),
+          badgesCount: Object.keys(collection.unlockedBadges).length,
+        }
+      : {}),
   };
 }
 
@@ -369,6 +400,7 @@ export function buildCsvFromExport(
   moodEntries: { day: string; level: number }[],
   dayNotes: { day: string; mood_note: string }[] = [],
   sort?: { mode: string; direction: string },
+  pokemonCollection?: CollectionState | null,
 ): string {
   const allDays = new Set<string>([
     ...dayActivities.map((d) => d.day),
@@ -391,7 +423,9 @@ export function buildCsvFromExport(
     const moods = moodEntries.filter((m) => m.day === day).map((m) => m.level);
     return { day, doneById, noteById, moods, moodNote: noteByDay.get(day) ?? "" };
   });
-  return buildCsv(activities, rows, sort);
+  const csv = buildCsv(activities, rows, sort);
+  if (!pokemonCollection || collectionIsEmpty(pokemonCollection)) return csv;
+  return [csv, "", CSV_PKMN_MARKER, "payload", escapeCsv(JSON.stringify(pokemonCollection))].join("\n");
 }
 
 export function todayKey(): string {

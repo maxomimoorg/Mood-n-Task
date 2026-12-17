@@ -1,9 +1,20 @@
-import { DiagnosticsPanel } from "@/components/diagnostics/DiagnosticsPanel";
 import { createTapCounter } from "@/lib/diagnostics/activation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { NavAction, useSession } from "@/lib/happitune/session";
+
+// Fuori dal percorso critico di /oggi: caricati in idle dopo il primo render (precache SW = offline ok).
+const loadSettings = () => import("./SettingsDialog");
+const loadDiagnostics = () => import("@/components/diagnostics/DiagnosticsPanel");
+const loadCapture = () => import("@/features/pokemon/CaptureNotification");
+const SettingsDialog = lazy(() => loadSettings().then((m) => ({ default: m.SettingsDialog })));
+const DiagnosticsPanel = lazy(() =>
+  loadDiagnostics().then((m) => ({ default: m.DiagnosticsPanel })),
+);
+const CaptureNotification = lazy(() =>
+  loadCapture().then((m) => ({ default: m.CaptureNotification })),
+);
 import {
   DndContext,
   closestCenter,
@@ -15,12 +26,20 @@ import {
 } from "@dnd-kit/core";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { SortableContext, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, CalendarDays, Plus, Settings, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  BarChart3,
+  CalendarDays,
+  Plus,
+  Settings,
+  X,
+} from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MoodModule } from "./MoodModule";
 import { ActivityRow } from "./ActivityRow";
 import { ActivityEditor, type ActivityDraft } from "./ActivityEditor";
-import { SettingsDialog } from "./SettingsDialog";
 import {
   activitiesQuery,
   addMood,
@@ -45,9 +64,27 @@ import {
   type SortMode,
   type SortPreference,
 } from "@/lib/happitune/sort";
+import { usePokemonModuleActive } from "@/features/pokemon/usePokemonModuleActive";
+import { awardActivityReward, rewardNotifications, type PokemonReward } from "@/features/pokemon/collection";
+import { beginPokedexFlight, cancelPokedexFlight } from "@/features/pokemon/pokedexFlight";
+import { PokedexIcon, type PokedexIconMode } from "@/features/pokemon/PokedexIcon";
+import {
+  PKMN_POKEDEX_ALERT_KEY,
+  PKMN_POKEDEX_CLOSED_KEY,
+  PKMN_POKEDEX_SEEN_KEY,
+  readFlag,
+  setFlag,
+  takeFlag,
+} from "@/features/pokemon/pokedexSignal";
 
 export function DayView({ day, editing = false }: { day: string; editing?: boolean }) {
   const { readOnly } = useSession();
+  const [rewards, setRewards] = useState<PokemonReward[]>([]);
+  const [noticeIndex, setNoticeIndex] = useState(0);
+  const dismissReward = useCallback(() => {
+    setRewards((queue) => queue.slice(1));
+    setNoticeIndex((index) => index + 1);
+  }, []);
   const [diagOpen, setDiagOpen] = useState(false);
   const tapCounter = useRef(createTapCounter());
   const navigate = useNavigate();
@@ -61,14 +98,53 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
   const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
   const [sort, setSort] = useState<SortPreference>({ mode: "manual", direction: "asc" });
   const [sortOpen, setSortOpen] = useState(false);
+  const pokemonActive = usePokemonModuleActive();
+  const [settingsMounted, setSettingsMounted] = useState(false);
+  const [diagMounted, setDiagMounted] = useState(false);
+  useEffect(() => {
+    if (settingsOpen) setSettingsMounted(true);
+  }, [settingsOpen]);
+  useEffect(() => {
+    if (diagOpen) setDiagMounted(true);
+  }, [diagOpen]);
+  // Prefetch in idle: il primo tap su Impostazioni o una ricompensa non attende il download.
+  useEffect(() => {
+    const warm = () => {
+      void loadSettings();
+      if (pokemonActive) void loadCapture();
+    };
+    if ("requestIdleCallback" in window) {
+      const id = window.requestIdleCallback(warm, { timeout: 3000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = globalThis.setTimeout(warm, 1500);
+    return () => globalThis.clearTimeout(id);
+  }, [pokemonActive]);
+  const { go: sharedGo } = useSession();
+  // The shared read-only viewer navigates in-place, so the collection page stays local-only.
+  const showPokedex = pokemonActive && !sharedGo;
 
   useEffect(() => setSort(loadSortPreference()), []);
+
+  // Segnale del Pokédex: accensione al primo ingresso, spegnimento al ritorno, lampeggio dopo una ricompensa.
+  const [pokedexMode, setPokedexMode] = useState<PokedexIconMode>("off");
+  useEffect(() => {
+    if (!showPokedex) return;
+    if (readFlag(PKMN_POKEDEX_ALERT_KEY)) {
+      takeFlag("session", PKMN_POKEDEX_CLOSED_KEY);
+      setPokedexMode("alert");
+    } else if (takeFlag("session", PKMN_POKEDEX_CLOSED_KEY)) {
+      setPokedexMode("power-off");
+    } else if (!readFlag(PKMN_POKEDEX_SEEN_KEY)) {
+      setFlag("local", PKMN_POKEDEX_SEEN_KEY, true);
+      setPokedexMode("power-on");
+    }
+  }, [showPokedex]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { distance: 4 } }),
   );
-
 
   const ids = order ?? activities.map((activity) => activity.id);
   const manualOrdered = ids
@@ -105,7 +181,15 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
   const toggle = useMutation({
     mutationFn: ({ activityId, done }: { activityId: string; done: boolean }) =>
       setActivityDone(day, activityId, done),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
+      if (variables.done) {
+        const reward = awardActivityReward(day, variables.activityId);
+        if (reward) {
+          setFlag("local", PKMN_POKEDEX_ALERT_KEY, true);
+          setPokedexMode("alert");
+          setRewards((queue) => [...queue, ...rewardNotifications(reward)]);
+        }
+      }
       void refreshDay();
       void queryClient.invalidateQueries({ queryKey: ["history"] });
     },
@@ -209,10 +293,20 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
+      {rewards[0] ? (
+        <Suspense fallback={null}>
+          <CaptureNotification key={noticeIndex} reward={rewards[0]} onClose={dismissReward} />
+        </Suspense>
+      ) : null}
       <header className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="select-none text-2xl font-semibold tracking-tight md:text-4xl" onClick={() => tapCounter.current.tap() && setDiagOpen(true)}>Umore e attività</h1>
+            <h1
+              className="select-none text-2xl font-semibold tracking-tight md:text-4xl"
+              onClick={() => tapCounter.current.tap() && setDiagOpen(true)}
+            >
+              Umore e attività
+            </h1>
             <Popover open={sortOpen} onOpenChange={setSortOpen}>
               <PopoverTrigger asChild>
                 <button
@@ -339,30 +433,53 @@ export function DayView({ day, editing = false }: { day: string; editing?: boole
         </p>
       ) : null}
 
-      {readOnly ? null : (
-      <button
-        type="button"
-        onClick={() => {
-          setEditingActivity(null);
-          setEditorOpen(true);
-        }}
-        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border py-3 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground md:py-6 md:text-xl"
-      >
-        <Plus className="h-4 w-4 md:h-6 md:w-6" /> Nuova attività
-      </button>
+      {readOnly && !showPokedex ? null : (
+        <div className="mt-4 flex gap-2">
+          {readOnly ? null : (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingActivity(null);
+                setEditorOpen(true);
+              }}
+              className="flex min-w-0 flex-[3] items-center justify-center gap-2 rounded-xl border border-dashed border-border py-3 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground md:py-6 md:text-xl"
+            >
+              <Plus className="h-4 w-4 shrink-0 md:h-6 md:w-6" />{" "}
+              <span className="truncate">Nuova attività</span>
+            </button>
+          )}
+          {showPokedex ? (
+            <button
+              type="button"
+              aria-label="Apri Collezione Pokémon"
+              onClick={(event) => {
+                const icon = event.currentTarget.querySelector<HTMLElement>("[data-lit]");
+                if (icon) beginPokedexFlight(icon);
+                void navigate({ to: "/collezione" }).catch(() => cancelPokedexFlight());
+              }}
+              className="relative flex min-w-0 flex-1 items-center justify-center border-none py-0 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <PokedexIcon mode={pokedexMode} className="absolute inset-y-0 aspect-square h-full" />
+            </button>
+          ) : null}
+        </div>
       )}
 
       {readOnly ? null : (
-      <ActivityEditor
-        open={editorOpen}
-        activity={editingActivity}
-        onOpenChange={setEditorOpen}
-        onSave={(draft) => saveActivity.mutate(draft)}
-        onDelete={() => removeActivity.mutate()}
-      />
+        <ActivityEditor
+          open={editorOpen}
+          activity={editingActivity}
+          onOpenChange={setEditorOpen}
+          onSave={(draft) => saveActivity.mutate(draft)}
+          onDelete={() => removeActivity.mutate()}
+        />
       )}
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} readOnly={readOnly} />
-      <DiagnosticsPanel open={diagOpen} onOpenChange={setDiagOpen} />
+      <Suspense fallback={null}>
+        {settingsMounted ? (
+          <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} readOnly={readOnly} />
+        ) : null}
+        {diagMounted ? <DiagnosticsPanel open={diagOpen} onOpenChange={setDiagOpen} /> : null}
+      </Suspense>
     </main>
   );
 }
